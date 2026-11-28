@@ -4,7 +4,8 @@
 import { useEffect, useState } from 'react'
 import toast from 'react-hot-toast'
 import { X, Plus, Trash2, ArrowUp, ArrowDown, Loader2, Save, ChevronDown, ChevronRight } from 'lucide-react'
-import { loadCourseSequences, saveCourseSequences, setCourseFormativeEnabled } from '../lib/sfData'
+import { loadCourseSequences, saveCourseSequences, setCourseFormativeEnabled, setCourseObjectiveCompetences } from '../lib/sfData'
+import { CERTIFIE, objectivesOf, normaliserCorrespondance, aUneCorrespondance, texteVersCodes, codesVersTexte, methodeSansSequence } from '../lib/objectifs'
 import { SEQUENCE_TEMPLATES, MODALITIES, templateByKey } from '../lib/sequenceTemplates'
 
 import { confirmer } from '../../../ui/Confirm'
@@ -19,6 +20,10 @@ export default function CourseSequencesModal({ course, canEdit, onClose, onSaved
   const [saving, setSaving] = useState(false)
   const [tpl, setTpl] = useState('')
   const [open, setOpen] = useState(null)
+  // Correspondance objectifs ↔ compétences (0529) : sert à proposer la validation des objectifs dans la session
+  const objectives = objectivesOf(course)
+  const correspondanceInitiale = normaliserCorrespondance(course.objective_competences, objectives.length)
+  const [corresp, setCorresp] = useState(() => correspondanceInitiale.map(codesVersTexte))
 
   useEffect(() => {
     let alive = true
@@ -52,6 +57,10 @@ export default function CourseSequencesModal({ course, canEdit, onClose, onSaved
     try {
       const rows = await saveCourseSequences(course.id, list)
       if (enabled !== !!course.formative_enabled) await setCourseFormativeEnabled(course.id, enabled)
+      const nouvelle = objectives.map((_, i) => texteVersCodes(corresp[i]))
+      if (JSON.stringify(nouvelle) !== JSON.stringify(correspondanceInitiale)) {
+        await setCourseObjectiveCompetences(course.id, aUneCorrespondance(nouvelle) ? nouvelle : null)
+      }
       setList(rows)
       toast.success('Séquences enregistrées')
       onSaved?.({ count: rows.length, enabled })
@@ -145,6 +154,36 @@ export default function CourseSequencesModal({ course, canEdit, onClose, onSaved
 
           {canEdit && (
             <button type="button" onClick={add} className="btn btn-secondary flex items-center gap-2"><Plus className="w-4 h-4" />Ajouter une séquence</button>
+          )}
+
+          {(() => {
+            const alerte = !loading && methodeSansSequence({ ...course, formative_enabled: enabled }, list.length)
+            return alerte ? <p role="status" className="text-ui-sm text-[rgb(var(--c-warning))]">{alerte}</p> : null
+          })()}
+
+          {objectives.length > 0 && (
+            <section aria-label="Objectifs et compétences" className="border-t pt-4">
+              <h3 className="font-medium text-gray-800">Objectifs et compétences</h3>
+              <p className="text-ui-sm text-gray-500 mb-2">
+                Pour chaque objectif, les compétences des séquences qui le prouvent (ex. « C1, C2 » ; « certifie » pour la case « candidat certifié » de la fiche SST).
+                Dans la session, l'onglet Objectifs propose alors la validation à partir des compétences « Acquis » ; le formateur confirme.
+              </p>
+              <ol className="space-y-2">
+                {objectives.map((obj, i) => {
+                  const connues = new Set(list.flatMap((s) => s.competences || []).map((c) => String(c).toUpperCase()))
+                  const inconnues = texteVersCodes(corresp[i]).filter((c) => c !== CERTIFIE && !connues.has(c))
+                  return (
+                    <li key={i} className="grid grid-cols-1 sm:grid-cols-[1fr_12rem] gap-1 sm:gap-3 items-start">
+                      <label htmlFor={`sf-obj-${i}`} className="text-ui text-gray-700">{i + 1}. {obj}</label>
+                      <div>
+                        <input id={`sf-obj-${i}`} value={corresp[i] || ''} disabled={!canEdit} onChange={(e) => setCorresp((c) => c.map((v, j) => (j === i ? e.target.value : v)))} className="input w-full" placeholder="C1, C2" />
+                        {!loading && inconnues.length > 0 && <p className="text-ui-sm text-[rgb(var(--c-warning))] mt-0.5">Aucune séquence ne porte {inconnues.join(', ')}</p>}
+                      </div>
+                    </li>
+                  )
+                })}
+              </ol>
+            </section>
           )}
           <p className="text-ui-sm text-gray-500">Le modèle SST suit le manuel du formateur SST de l'INRS (janvier 2024). Les épreuves certificatives ne font pas partie du suivi formatif.</p>
         </div>

@@ -246,8 +246,8 @@ export const RULES = {
       e.n.objectivesValidated ? ok(`Objectifs évalués et validés : ${e.n.objectivesValidated}`, L.sessions) : ko('Aucun objectif évalué', L.sessions),
       e.n.results ? ok(`Résultats des stagiaires saisis : ${e.n.results}`, L.sessions) : ko('Aucun résultat saisi', L.sessions),
       ...(e.n.formativeSheets
-        ? [ok(`Suivi formatif par séquence : ${plural(e.n.formativeSessions, 'session')} avec fiche archivée (${plural(e.n.formativeSheets, 'version')})`, L.sessions)]
-        : (e.formativeOn ? [ko('Suivi formatif activé, aucune fiche de suivi archivée', L.sessions)] : [])),
+        ? [ok(`Grille d'observation et suivi formatif : ${plural(e.n.formativeSessions, 'session')} avec grille archivée (${plural(e.n.formativeSheets, 'version')})`, L.sessions)]
+        : (e.formativeOn ? [ko('Suivi formatif activé, aucune grille d\'observation archivée', L.sessions)] : [])),
     ],
     missing: [],
   }),
@@ -382,6 +382,9 @@ export function autoNotApplicable(ind, settings = {}) {
  * Statut de chaque indicateur.
  * @returns {Array<{...ind, status: 'preuves'|'a_completer'|'manquant'|'non_applicable', items, missing, manual, naReason, naAuto}>}
  */
+/** Indicateurs dont un élément calculé manquant est couvert par une preuve ajoutée à la main (V87, 28/11) */
+export const LEVES_PAR_PREUVE = new Set([8, 11])
+
 export function evaluateIndicators(indicators, evidence, { statuses = [], proofs = [] } = {}) {
   const st = new Map(statuses.map((s) => [s.number, s]))
   return indicators.map((ind) => {
@@ -394,10 +397,14 @@ export function evaluateIndicators(indicators, evidence, { statuses = [], proofs
     }
     const rule = RULES[ind.number]
     const r = rule && evidence ? rule(evidence) : { items: [], missing: [] }
-    const items = r.items || []
+    // Indicateurs 8 et 11 (décision de H du 28/11) : la règle calculée ne voit pas tout (tests de positionnement
+    // faits par thème, grille d'observation tenue hors de l'outil) ; une preuve ajoutée à la main couvre alors
+    // les éléments manquants, qui restent affichés comme « couverts par la preuve ajoutée ».
+    const leve = manual.length > 0 && LEVES_PAR_PREUVE.has(ind.number)
+    const items = (r.items || []).map((i) => (leve && !i.ok ? { ...i, leve: true } : i))
     // Une preuve ajoutée à la main lève les éléments « à préciser » qui ne se calculent pas
     const missing = manual.length ? [] : [...(r.missing || [])]
-    const failing = items.filter((i) => !i.ok)
+    const failing = items.filter((i) => !i.ok && !i.leve)
     const okCount = items.filter((i) => i.ok).length + manual.length
     let status
     if (!okCount) status = 'manquant'

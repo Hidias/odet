@@ -7,6 +7,7 @@ import TestsPositionnement from './TestsPositionnement'
 import CourseDocumentsList from '../components/CourseDocumentsList'
 import CourseSequencesModal from '../../suivi/components/CourseSequencesModal'
 import { countSequencesByCourse, canEditCatalog } from '../../suivi/lib/sfData'
+import { methodeSansSequence } from '../../suivi/lib/objectifs'
 import { useDroits } from '../../../core/rights/useDroit'
 import { ModulesEnLigne } from '../components/ModulesEnLigne'
 
@@ -553,6 +554,12 @@ export default function Courses() {
         <ClipboardList className="w-4 h-4" />
         {sequenceCounts[course.id]} séquence{sequenceCounts[course.id] > 1 ? 's' : ''}{course.formative_enabled ? '' : ' (suivi désactivé)'}
       </button>
+    ) : methodeSansSequence(course, 0) ? (
+      // Évaluation observée annoncée sans séquence (écart n° 9, B127 b)
+      <button type="button" onClick={() => setSequencesCourse(course)} title={methodeSansSequence(course, 0)} className="flex items-center gap-1 text-ui text-[rgb(var(--c-warning))] hover:underline whitespace-nowrap">
+        <ClipboardList className="w-4 h-4" />
+        À définir
+      </button>
     ) : null) }] : []),
     { key: 'programme', label: 'Programme', render: (course) => (
       <span className="flex flex-wrap items-center gap-3 text-ui">
@@ -695,15 +702,6 @@ export default function Courses() {
         </>
       )}
       
-      {/* Séquences et évaluation formative (module Suivi formatif) */}
-      {sequencesCourse && (
-        <CourseSequencesModal
-          course={sequencesCourse}
-          canEdit={canEditCatalog(userRole)}
-          onClose={() => setSequencesCourse(null)}
-          onSaved={() => { reloadSequenceCounts(); fetchCourses() }}
-        />
-      )}
 
       {/* Modal formulaire */}
       {showForm && d.gerer && (
@@ -1026,6 +1024,19 @@ export default function Courses() {
               <div>
                 <label className="label">Modalités d&apos;évaluation</label>
                 <textarea className="input" rows={2} placeholder="Évaluation des acquis par le formateur au cours de la formation. Questionnaire de satisfaction en fin de formation." value={form.evaluation_methods} onChange={(e) => setForm({ ...form, evaluation_methods: e.target.value })} />
+                {suiviFormatifOn && (() => {
+                  // Contrôle B127 b : une évaluation observée annoncée doit laisser une trace par stagiaire (ind. 11)
+                  const alerte = methodeSansSequence({ evaluation_methods: form.evaluation_methods, formative_enabled: selectedCourse?.formative_enabled }, selectedCourse ? (sequenceCounts[selectedCourse.id] || 0) : 0)
+                  if (!alerte) return null
+                  return (
+                    <p role="status" className="mt-1 text-ui-sm text-[rgb(var(--c-warning))]">
+                      {alerte}{' '}
+                      {selectedCourse
+                        ? <button type="button" onClick={() => setSequencesCourse(selectedCourse)} className="underline">Définir les séquences</button>
+                        : 'Enregistrez la formation, puis définissez ses séquences.'}
+                    </p>
+                  )
+                })()}
               </div>
               <div>
                 <label className="label">Validation de la formation (documents remis)</label>
@@ -1128,7 +1139,16 @@ export default function Courses() {
           </div>
         </div>
       )}
-      
+
+      {/* Séquences et évaluation formative (module Suivi formatif) : après le formulaire, pour s'ouvrir par-dessus */}
+      {sequencesCourse && (
+        <CourseSequencesModal
+          course={sequencesCourse}
+          canEdit={canEditCatalog(userRole)}
+          onClose={() => setSequencesCourse(null)}
+          onSaved={() => { reloadSequenceCounts(); fetchCourses() }}
+        />
+      )}
     </div>
   )
 }

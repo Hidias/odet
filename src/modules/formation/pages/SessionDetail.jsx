@@ -39,6 +39,8 @@ import { avecObjectifs, blocageFinFormation, nonEvalues } from '../lib/finFormat
 import BpfCategories from '../components/BpfCategories'
 import SuiviFormatifTab from '../../suivi/components/SuiviFormatifTab'
 import FormativeSummary, { useFormativeSummary } from '../../suivi/components/FormativeSummary'
+import ReprendreSuiviFormatif, { peutReprendre } from '../../suivi/components/ReprendreSuiviFormatif'
+import TestFinSession from '../components/TestFinSession'
 import DateTimePickerModal from '../../../ui/DateTimePickerModal'
 import SessionChecklist from '../components/SessionChecklist'
 import SessionNeedsAnalysis from '../components/SessionNeedsAnalysis'
@@ -1039,6 +1041,25 @@ export default function SessionDetail() {
     setTraineeResults(prev => ({ ...prev, [traineeId]: traineeResult.result }))
   }
   
+  // Objectifs proposés par le suivi formatif et confirmés par le formateur (B127 b) : on coche, on ne décoche jamais
+  const handleValiderDepuisSuivi = async (items) => {
+    let echecs = 0
+    const touches = new Set()
+    for (const it of items) {
+      const r = await toggleTraineeObjective(session.id, it.traineeId, it.index, true)
+      if (r?.error || !r?.data) echecs += 1
+      else touches.add(it.traineeId)
+    }
+    for (const tid of touches) {
+      const res = await updateTraineeResult(session.id, tid)
+      setTraineeResults(prev => ({ ...prev, [tid]: res.result }))
+    }
+    await loadObjectives(session)
+    const faits = items.length - echecs
+    if (echecs) toast.error(`${faits} objectif${faits > 1 ? 's' : ''} validé${faits > 1 ? 's' : ''}, ${echecs} refusé${echecs > 1 ? 's' : ''} : vérifiez vos droits ou rechargez la page.`)
+    else toast.success(`${faits} objectif${faits > 1 ? 's' : ''} validé${faits > 1 ? 's' : ''} à partir du suivi formatif`)
+  }
+
   // Mettre à jour le commentaire de remédiation pour un objectif
   const handleUpdateRemediationComment = async (traineeId, objectiveIndex, comment) => {
     const objData = objectivesData.find(o => o.trainee_id === traineeId && o.objective_index === objectiveIndex)
@@ -3989,6 +4010,15 @@ ${trainer ? `${trainer.first_name} ${trainer.last_name}` : orgName()}`
                 Validation des objectifs de formation
               </h3>
               <div className="flex gap-2">
+                {d.suivi && formativeSummary?.sequences?.length > 0 && objectivesData.length > 0 && sessionTrainees.length > 0 && peutReprendre(session?.courses) && (
+                  <ReprendreSuiviFormatif
+                    session={session}
+                    trainees={sessionTrainees}
+                    objectivesData={objectivesData}
+                    presenceComplete={(tid) => getTraineeHalfDayStatus(tid).complete}
+                    onConfirm={handleValiderDepuisSuivi}
+                  />
+                )}
                 {d.suivi && objectivesData.length > 0 && sessionTrainees.length > 0 && (
                   <button onClick={handleMarkAllAcquired} className="btn btn-primary flex items-center gap-2">
                     <CheckCircle className="w-4 h-4" />
@@ -4147,6 +4177,9 @@ ${trainer ? `${trainer.first_name} ${trainer.last_name}` : orgName()}`
               <p className="mt-1 text-ui-sm"><strong> Forcer :</strong> Permet de modifier manuellement le résultat en cas d'exception (rattrapage, absence justifiée validée...).</p>
             </div>
           </div>
+
+          {/* Test de fin de formation (quiz_attempts « final », décision de H du 28/11) */}
+          {sessionTrainees.length > 0 && <TestFinSession sessionId={session.id} trainees={sessionTrainees} />}
         </div>
       )}
       

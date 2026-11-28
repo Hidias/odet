@@ -3,6 +3,7 @@
 // le formateur ne lit et n'écrit que ses sessions, la lecture seule ne modifie rien.
 
 import { supabase } from '../../../core/supabase'
+import { enregistrerOuLever } from '../../../core/enregistrer'
 
 export const SF_MODULE = 'suivi_formatif'
 
@@ -65,20 +66,37 @@ export async function saveCourseSequences(courseId, list) {
   const existing = await loadCourseSequences(courseId)
   const keep = new Set(clean.filter((s) => s.id).map((s) => s.id))
   const removed = existing.filter((s) => !keep.has(s.id)).map((s) => s.id)
-  if (removed.length) check(await supabase.from('course_sequences').delete().in('id', removed))
+  // Écritures vérifiées (B127 b) : un refus de la règle d'accès (0 ligne touchée) n'est jamais pris pour un succès
+  const refus = "Séquences non enregistrées : votre compte n'a pas le droit de modifier cette formation, ou elle a changé entre-temps."
+  if (removed.length) await enregistrerOuLever(supabase.from('course_sequences').delete().in('id', removed), { attendu: removed.length, message: refus })
 
   const updates = clean.filter((s) => s.id)
   for (const s of updates) {
     const { id, ...fields } = s
-    check(await supabase.from('course_sequences').update(fields).eq('id', id))
+    await enregistrerOuLever(supabase.from('course_sequences').update(fields).eq('id', id), { attendu: 1, message: refus })
   }
   const inserts = clean.filter((s) => !s.id).map(({ id, ...fields }) => fields)
-  if (inserts.length) check(await supabase.from('course_sequences').insert(inserts))
+  if (inserts.length) await enregistrerOuLever(supabase.from('course_sequences').insert(inserts), { attendu: inserts.length, message: refus })
   return loadCourseSequences(courseId)
 }
 
 export async function setCourseFormativeEnabled(courseId, enabled) {
-  check(await supabase.from('courses').update({ formative_enabled: !!enabled }).eq('id', courseId))
+  await enregistrerOuLever(supabase.from('courses').update({ formative_enabled: !!enabled }).eq('id', courseId), {
+    attendu: 1, message: "Suivi formatif non modifié : votre compte n'a pas le droit de modifier cette formation.",
+  })
+}
+
+/** Correspondance objectifs ↔ compétences (0529) ; null pour l'effacer */
+export async function setCourseObjectiveCompetences(courseId, correspondance) {
+  await enregistrerOuLever(supabase.from('courses').update({ objective_competences: correspondance }).eq('id', courseId), {
+    attendu: 1, message: "Correspondance non enregistrée : votre compte n'a pas le droit de modifier cette formation.",
+  })
+}
+
+/** Stagiaires « candidat certifié » d'une session (fiche SST), pour les objectifs reliés à « certifie » */
+export async function loadCertifies(sessionId) {
+  const rows = check(await supabase.from('sst_certifications').select('trainee_id, candidat_certifie').eq('session_id', sessionId)) || []
+  return new Set(rows.filter((r) => r.candidat_certifie).map((r) => r.trainee_id))
 }
 
 // ── Session ───────────────────────────────────────────────────────────────
