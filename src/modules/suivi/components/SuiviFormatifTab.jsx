@@ -93,7 +93,7 @@ export default function SuiviFormatifTab({ sessionId, sessionStatus }) {
     setBusy(true)
     try {
       const doc = await makePdf()
-      doc.save(`Fiche_suivi_formatif_${data.session.reference || sessionId.slice(0, 8)}.pdf`)
+      doc.save(`Grille_observation_suivi_formatif_${data.session.reference || sessionId.slice(0, 8)}.pdf`)
     } catch (e) { toast.error(e.message || 'PDF impossible') }
     setBusy(false)
   }
@@ -104,7 +104,7 @@ export default function SuiviFormatifTab({ sessionId, sessionStatus }) {
       const nextVersion = (lastSheet?.version || 0) + 1
       const doc = await makePdf(nextVersion)
       const bytes = doc.output('arraybuffer')
-      const r = await archiveFormativeSheet(sessionId, bytes, { fileName: `Fiche_suivi_formatif_${data.session.reference || ''}_v${nextVersion}.pdf`, reason })
+      const r = await archiveFormativeSheet(sessionId, bytes, { fileName: `Grille_observation_suivi_formatif_${data.session.reference || ''}_v${nextVersion}.pdf`, reason })
       toast.success(`Fiche archivée, version ${r.version}`)
       await load()
     } catch (e) { toast.error(e.message || 'Archivage impossible') }
@@ -165,7 +165,7 @@ export default function SuiviFormatifTab({ sessionId, sessionStatus }) {
         <div className="flex flex-wrap gap-2">
           <button type="button" onClick={showQr} className="btn btn-secondary flex items-center gap-2"><Smartphone className="w-4 h-4" aria-hidden="true" />Ouvrir sur téléphone</button>
           <Link to={`/suivi/${sessionId}`} className="btn btn-secondary flex items-center gap-2"><ExternalLink className="w-4 h-4" aria-hidden="true" />{canWrite ? 'Saisir' : 'Voir la saisie'}</Link>
-          <button type="button" onClick={download} disabled={busy} className="btn btn-secondary flex items-center gap-2"><FileDown className="w-4 h-4" aria-hidden="true" />Fiche PDF</button>
+          <button type="button" onClick={download} disabled={busy} className="btn btn-secondary flex items-center gap-2"><FileDown className="w-4 h-4" aria-hidden="true" />Grille d'observation (PDF)</button>
           {canWrite && (
             <button type="button" onClick={() => (lastSheet ? setReasonAsk('') : archive(null))} disabled={busy} className="btn btn-primary flex items-center gap-2">
               {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Archive className="w-4 h-4" aria-hidden="true" />}Archiver la fiche

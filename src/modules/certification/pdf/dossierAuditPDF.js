@@ -30,7 +30,7 @@ function construireBuildCriterionPDF(ORG, { criterion, indicators, referential, 
     }
     f.kv([['Statut', STATUS_LABEL[i.status]]], { labelW: 30 })
     if (i.items.length) {
-      f.table(['', 'Élément vérifiable dans l\'outil'], i.items.map((it) => [it.ok ? 'Oui' : 'Non', it.label]), {
+      f.table(['', 'Élément vérifiable dans l\'outil'], i.items.map((it) => [it.ok ? 'Oui' : it.leve ? 'Couvert' : 'Non', it.leve ? `${it.label} (couvert par la preuve ajoutée)` : it.label]), {
         columnStyles: { 0: { cellWidth: 14, halign: 'center', fontStyle: 'bold' } },
       })
     }

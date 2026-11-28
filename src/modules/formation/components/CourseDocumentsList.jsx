@@ -1,5 +1,4 @@
 import { useState, useEffect } from 'react'
-import { fichierDeLInstance } from '../../../core/fichiersInstance'
 import { supabase } from '../../../core/supabase'
 import { Upload, FileText, Download, Trash2, ChevronDown, ChevronRight, Search } from 'lucide-react'
 import toast from 'react-hot-toast'
@@ -18,11 +17,8 @@ const DOCUMENT_TYPES = {
     icon: '',
     description: 'PDF mis à disposition des stagiaires via QR code',
   },
-  programme: {
-    label: 'Programme de formation',
-    icon: '',
-    description: 'Détail du déroulé pédagogique (usage interne)',
-  }
+  // « Programme de formation » retiré (décision de H du 28/11) : doublon du programme généré depuis la fiche
+  // formation (ou du PDF déposé dans « Modifier la formation »). Aucun fichier de ce type en base au 28/11.
 }
 
 export default function CourseDocumentsList() {
@@ -41,10 +37,10 @@ export default function CourseDocumentsList() {
 
   const loadData = async () => {
     try {
-      // Charger toutes les formations (incluant program_url)
+      // Charger toutes les formations
       const { data: coursesData, error: coursesError } = await supabase
         .from('courses')
-        .select('id, title, reference, program_url, updated_at')
+        .select('id, title, reference, updated_at')
         .order('title')
 
       if (coursesError) throw coursesError
@@ -65,29 +61,6 @@ export default function CourseDocumentsList() {
           docsMap[doc.course_id] = {}
         }
         docsMap[doc.course_id][doc.type] = doc
-      })
-
-      // Ajouter les program_url comme documents de type "programme"
-      coursesData?.forEach(course => {
-        if (fichierDeLInstance(course.program_url)) {
-          if (!docsMap[course.id]) {
-            docsMap[course.id] = {}
-          }
-          // Si pas déjà un document programme uploadé via les boutons, ajouter le program_url
-          if (!docsMap[course.id]['programme']) {
-            docsMap[course.id]['programme'] = {
-              id: `program-url-${course.id}`,
-              course_id: course.id,
-              type: 'programme',
-              title: 'Programme PDF',
-              file_url: course.program_url,
-              file_name: 'Programme PDF',
-              file_size: null,
-              created_at: course.updated_at || new Date().toISOString(),
-              is_from_modal: true // Flag pour identifier la source
-            }
-          }
-        }
       })
 
       setCourses(coursesData || [])
@@ -116,7 +89,7 @@ export default function CourseDocumentsList() {
       return
     }
 
-    // Pour support formateur et programme : accepter PDF, PPT, Word, Excel
+    // Pour le support formateur : accepter PDF, PPT, Word, Excel
     if (type !== 'document_stagiaire') {
       const allowedTypes = [
         'application/pdf',
@@ -204,12 +177,6 @@ export default function CourseDocumentsList() {
     }
 
     try {
-      // Si c'est un document venant de program_url (modal), empêcher la suppression
-      if (doc.is_from_modal) {
-        toast.error('Ce programme doit être supprimé depuis la modal "Modifier la formation"')
-        return
-      }
-
       // Supprimer du Storage
       const fileName = doc.file_url.split('/course-documents/')[1]
       if (fileName) {

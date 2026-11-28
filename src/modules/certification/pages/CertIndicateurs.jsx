@@ -98,8 +98,8 @@ function Detail({ ind, refCode, canWrite, onChanged, onBack, mots = MOTS_QUALIOP
             {!ind.items.length && <p className="text-ui-sm muted">Rien ne se calcule pour cet indicateur : preuves à ajouter à la main.</p>}
             {ind.items.map((it, i) => (
               <div key={i} className="flex items-start gap-3 py-2 border-b border-gray-100 text-ui">
-                {it.ok ? <Check className="w-4 h-4 mt-0.5 text-[rgb(var(--c-success))] flex-none" /> : <X className="w-4 h-4 mt-0.5 text-accent-600 flex-none" />}
-                <span className="flex-1">{it.label}</span>
+                {it.ok ? <Check className="w-4 h-4 mt-0.5 text-[rgb(var(--c-success))] flex-none" /> : <X className={`w-4 h-4 mt-0.5 flex-none ${it.leve ? 'text-gray-400' : 'text-accent-600'}`} />}
+                <span className="flex-1">{it.label}{it.leve && <span className="block text-ui-sm muted">Couvert par la preuve ajoutée à la main</span>}</span>
                 {it.link && <Link to={it.link} className="text-ui-sm font-semibold flex-none">Ouvrir</Link>}
               </div>
             ))}

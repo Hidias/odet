@@ -1,13 +1,18 @@
-// Fiche de suivi des évaluations formatives d'une session : document récapitulatif demandé par le manuel du
-// formateur SST (INRS) et preuve de l'indicateur 11 (Qualiopi). Mise en page commune (core/pdf/layout.js).
-// Contenu : séquences et modalités, résultats par stagiaire (note du groupe ou individuelle, rôle principal),
-// remarques et remédiations, point avant les épreuves, signature du formateur.
+// Grille d'observation et suivi des évaluations formatives d'une session : document récapitulatif demandé par le
+// manuel du formateur SST (INRS) et preuve de l'indicateur 11 (Qualiopi) ; c'est la « grille d'observation »
+// annoncée par les fiches formation (B127 b, décision de H du 28/11). Mise en page commune (core/pdf/layout.js).
+// Contenu : séquences et modalités, critères observés de chaque séquence, résultats par stagiaire (note du groupe
+// ou individuelle, rôle principal), remarques et remédiations, point avant les épreuves (SST seulement),
+// signature du formateur.
 
 import jsPDF from 'jspdf'
 import 'jspdf-autotable'
 import { startDocument, compacter } from '../../../core/pdf/layout'
 import { modalityLabel, modalityShort } from '../lib/sequenceTemplates'
 import { STATUSES, statusOf, effectiveStatus, indexEvaluations, computeCoverage, hasRoles, principalRole } from '../lib/sfData'
+import { estFormationSST } from '../../formation/lib/sst'
+
+export const TITRE_GRILLE = 'Grille d\'observation et suivi des évaluations formatives'
 
 const fr = (d) => (d ? new Date(String(d).length === 10 ? `${d}T12:00:00` : d).toLocaleDateString('fr-FR') : '')
 const hexToRgb = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)]
@@ -24,7 +29,7 @@ function construireBuildFicheSuiviPDF(ORG, { session = {}, sequences = [], evalu
   const subtitle = [session.courses?.title, version ? `Version ${version}${archivedAt ? ` archivée le ${fr(archivedAt)}` : ''}` : `État au ${fr(new Date())}`].filter(Boolean).join('  ·  ')
   const f = startDocument(doc, ORG, {
     ref: session.reference || null, docLabel: 'Suivi formatif', code: 'SUIVI-FORM',
-    title: 'Fiche de suivi des évaluations formatives', subtitle,
+    title: TITRE_GRILLE, subtitle,
   })
 
   const trainer = [session.trainers?.first_name, session.trainers?.last_name].filter(Boolean).join(' ')
@@ -45,9 +50,19 @@ function construireBuildFicheSuiviPDF(ORG, { session = {}, sequences = [], evalu
     ]),
     { columnStyles: { 0: { cellWidth: 11 }, 2: { cellWidth: 26 }, 3: { cellWidth: 30 }, 4: { cellWidth: 20 }, 5: { cellWidth: 20 } } })
 
-  // 2. Résultats
+  // 2. Critères observés (ce qui fait de la fiche une grille d'observation)
+  f.section('2. Critères observés')
+  const criteres = []
+  sequences.forEach((s, i) => {
+    const ind = (s.success_indicators || []).filter(Boolean)
+    criteres.push(`S${i + 1} · ${s.title}${ind.length ? ' : ' + ind.join(' ; ') : ' : aucun critère défini dans la fiche formation'}`)
+  })
+  if (criteres.length) f.bullets(criteres)
+  else f.note('Aucune séquence.')
+
+  // 3. Résultats
   const idx = indexEvaluations(evaluations)
-  f.section('2. Résultats par stagiaire')
+  f.section('3. Résultats par stagiaire')
   const cov = computeCoverage(sequences, evaluations, trainees)
   const head = ['Stagiaire', ...sequences.map((s, i) => `S${i + 1}\n${modalityShort(s.modality)}`), ...(cov.hasRoleSequences ? ['Rôle\nprinc.'] : [])]
   const body = trainees.map((t) => [
@@ -91,14 +106,15 @@ function construireBuildFicheSuiviPDF(ORG, { session = {}, sequences = [], evalu
       if (row?.remark) remarks.push(`S${i + 1} · ${fullName(t)}${row.role ? ` (${row.role})` : ''} : ${row.remark}`)
     }
   })
-  f.section('3. Remarques et remédiations')
+  f.section('4. Remarques et remédiations')
   if (remarks.length) f.bullets(remarks)
   else f.note('Aucune remarque saisie.')
 
-  // 4. Avant les épreuves
-  f.section('4. Point avant les épreuves certificatives')
+  // 5. Avant les épreuves : seulement pour une formation certifiante (SST) ; ailleurs, point de fin de formation
+  const sst = estFormationSST(session.courses)
+  f.section(sst ? '5. Point avant les épreuves certificatives' : '5. Point en fin de formation')
   const lines = []
-  if (cov.hasRoleSequences) {
+  if (sst && cov.hasRoleSequences) {
     const p = sequences.find(hasRoles)
     const roleName = principalRole(p) || 'rôle principal'
     lines.push(cov.neverPrincipal.length

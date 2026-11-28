@@ -4,6 +4,7 @@
 // Les fichiers déposés ne sont ni remplacés ni supprimés depuis l'application. Ouverture par lien signé.
 
 import { supabase } from '../../../core/supabase'
+import { enregistrerOuLever } from '../../../core/enregistrer'
 
 export const ARCHIVE_BUCKET = 'archives-formation'
 
@@ -47,10 +48,9 @@ export async function archiveSstGrid(certification, bytes, fileName) {
   if (!certification?.session_id || !certification?.id) throw new Error('Grille sans session')
   const path = `${certification.session_id}/certification-sst/${stamp()}_${safe(fileName || 'Grille_SST.pdf')}`
   await upload(path, bytes)
-  const { error } = await supabase.from('sst_certifications')
+  await enregistrerOuLever(supabase.from('sst_certifications')
     .update({ pdf_url: `${ARCHIVE_BUCKET}/${path}`, pdf_generated: true })
-    .eq('id', certification.id)
-  if (error) throw error
+    .eq('id', certification.id), { attendu: 1, message: 'Grille archivée, mais sa fiche de certification n\'a pas été mise à jour : votre compte n\'a pas le droit de la modifier.' })
   return path
 }
 
