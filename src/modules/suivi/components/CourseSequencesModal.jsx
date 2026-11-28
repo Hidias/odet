@@ -6,7 +6,7 @@ import toast from 'react-hot-toast'
 import { X, Plus, Trash2, ArrowUp, ArrowDown, Loader2, Save, ChevronDown, ChevronRight } from 'lucide-react'
 import { loadCourseSequences, saveCourseSequences, setCourseFormativeEnabled, setCourseObjectiveCompetences } from '../lib/sfData'
 import { CERTIFIE, objectivesOf, normaliserCorrespondance, aUneCorrespondance, texteVersCodes, codesVersTexte, methodeSansSequence } from '../lib/objectifs'
-import { SEQUENCE_TEMPLATES, MODALITIES, templateByKey } from '../lib/sequenceTemplates'
+import { SEQUENCE_TEMPLATES, MODALITIES, templateByKey, correspondanceDuModele } from '../lib/sequenceTemplates'
 
 import { confirmer } from '../../../ui/Confirm'
 const toText = (arr) => (arr || []).join(', ')
@@ -49,6 +49,9 @@ export default function CourseSequencesModal({ course, canEdit, onClose, onSaved
     if (!t) return
     if (list.length && !await confirmer(`Remplacer les ${list.length} séquences actuelles par le modèle « ${t.label} » ? (rien n'est enregistré avant « Enregistrer »)`)) return
     setList(t.sequences.map((s) => ({ ...s, competences: [...s.competences], roles: [...s.roles], success_indicators: [...s.success_indicators] })))
+    // Correspondance objectifs ↔ compétences proposée par le modèle pour cette formation (B127 a), à relire
+    const c = correspondanceDuModele(t, course, objectives.length)
+    if (c) setCorresp(c.map(codesVersTexte))
     setOpen(null)
   }
 
