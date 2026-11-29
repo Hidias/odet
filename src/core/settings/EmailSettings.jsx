@@ -19,6 +19,7 @@ const PRESETS = [
   { key: 'ovh', label: 'OVH', host: 'ssl0.ovh.net', port: 587, secure: false },
   { key: 'outlook', label: 'Microsoft 365 ou Outlook', host: 'smtp.office365.com', port: 587, secure: false },
   { key: 'orange', label: 'Orange', host: 'smtp.orange.fr', port: 465, secure: true },
+  { key: 'o2switch', label: 'o2switch', host: '', port: 465, secure: true, hint: 'nom-du-serveur.o2switch.net' },
   { key: 'custom', label: 'Autre fournisseur', host: '', port: 587, secure: false },
 ]
 
@@ -90,21 +91,30 @@ export default function EmailSettings({ embedded = false }) {
   const choosePreset = (key) => {
     const p = PRESETS.find((x) => x.key === key)
     setTestOk(false)
-    setForm((f) => ({ ...f, preset: key, smtpHost: p.host || f.smtpHost, smtpPort: p.port, smtpSecure: p.secure }))
-    if (key === 'custom') setAvance(true)
+    setForm((f) => ({ ...f, preset: key, smtpHost: p.host || (key === 'o2switch' && !/\.o2switch\.net$/i.test(f.smtpHost) ? '' : f.smtpHost), smtpPort: p.port, smtpSecure: p.secure }))
+    // Serveur propre à l'hébergement (o2switch) ou fournisseur libre : les réglages du serveur s'ouvrent
+    if (key === 'custom' || !p.host) setAvance(true)
   }
   // Fournisseur reconnu d'après l'adresse, dès qu'elle est complète
   const reconnaitre = async (email) => {
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return
     const n = ++detection.current
     const r = await call('GET', null, `?detect=${encodeURIComponent(email)}`)
-    if (n !== detection.current || !r.preset) return
-    choosePreset(r.preset)
+    if (n !== detection.current) return
+    // Réglages déjà employés par un collègue du même domaine : repris tels quels (pas de double saisie)
+    if (r.reglages?.smtpHost) {
+      const p = PRESETS.find((x) => x.host && x.host === r.reglages.smtpHost) || (/\.o2switch\.net$/i.test(r.reglages.smtpHost) ? PRESETS.find((x) => x.key === 'o2switch') : null)
+      setTestOk(false)
+      setForm((f) => ({ ...f, preset: p?.key || 'custom', smtpHost: r.reglages.smtpHost, smtpPort: r.reglages.smtpPort, smtpSecure: r.reglages.smtpSecure }))
+      return
+    }
+    if (r.preset) choosePreset(r.preset)
   }
   const payload = (extra) => ({ email: form.email.trim(), password: form.password, smtpHost: form.smtpHost, smtpPort: Number(form.smtpPort), smtpSecure: !!form.smtpSecure, preset: form.preset === 'custom' ? undefined : form.preset, ...extra })
 
   const test = async () => {
-    if (!form.email || !form.password || !form.smtpHost) return toast.error('Saisissez votre adresse et votre mot de passe')
+    if (!form.email || !form.password) return toast.error('Saisissez votre adresse et votre mot de passe')
+    if (!form.smtpHost) { setAvance(true); return toast.error('Indiquez le serveur d\'envoi (Réglages du serveur)') }
     setBusy('test')
     const r = await call('POST', payload({ testConnection: true, sendTest: true }))
     setBusy('')
@@ -184,7 +194,7 @@ export default function EmailSettings({ embedded = false }) {
               {avance && (
                 <div className="space-y-3">
                   <div className="grid grid-cols-[minmax(0,1fr)_90px] gap-2">
-                    <Field label="Serveur SMTP"><input className="input" value={form.smtpHost} onChange={(e) => set('smtpHost', e.target.value)} /></Field>
+                    <Field label="Serveur SMTP"><input className="input" value={form.smtpHost} placeholder={PRESETS.find((x) => x.key === form.preset)?.hint || ''} onChange={(e) => set('smtpHost', e.target.value.trim())} /></Field>
                     <Field label="Port"><input className="input" inputMode="numeric" value={form.smtpPort} onChange={(e) => set('smtpPort', e.target.value.replace(/\D/g, ''))} /></Field>
                   </div>
                   <label className="flex items-start gap-2 text-ui cursor-pointer">
