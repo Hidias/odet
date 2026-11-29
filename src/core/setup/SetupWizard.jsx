@@ -39,7 +39,7 @@ export default function SetupWizard() {
   const [step, setStep] = useState(0)
   const [form, setForm] = useState(null)
   const [saving, setSaving] = useState(false)
-  const [invites, setInvites] = useState([{ email: '', role: 'gestionnaire', sent: false }])
+  const [invites, setInvites] = useState([{ email: '', role: '', sent: false }])
 
   useEffect(() => { fetchOrganization() }, [])
   useEffect(() => {
@@ -162,7 +162,7 @@ export default function SetupWizard() {
 
   const sendInvite = async (i) => {
     const inv = invites[i]
-    if (!inv.email) return
+    if (!inv.email || !inv.role) return
     try {
       await callApi('/api/admin-users', { action: 'invite', email: inv.email, role: inv.role })
       setInvites((list) => list.map((x, k) => (k === i ? { ...x, sent: true } : x)))
@@ -349,19 +349,20 @@ export default function SetupWizard() {
                   <div key={i} className="flex flex-col sm:flex-row gap-2 sm:items-center">
                     <input className="input sm:flex-1" type="email" placeholder="prenom.nom@exemple.fr" value={inv.email} disabled={inv.sent} onChange={(e) => setInvites((l) => l.map((x, k) => (k === i ? { ...x, email: e.target.value } : x)))} />
                     <select className="select sm:w-56" value={inv.role} disabled={inv.sent} onChange={(e) => setInvites((l) => l.map((x, k) => (k === i ? { ...x, role: e.target.value } : x)))}>
+                      <option value="" disabled>Choisir un rôle</option>
                       {ROLES.filter(([r]) => r !== 'superadmin' || userRole === 'superadmin').map(([r, l]) => <option key={r} value={r}>{l}</option>)}
                     </select>
                     {inv.sent ? (
                       <span className="badge badge-success"><CheckCircle className="w-3.5 h-3.5" /> Envoyée</span>
                     ) : (
-                      <button type="button" onClick={() => sendInvite(i)} className="btn btn-secondary" disabled={!inv.email}><Mail className="w-4 h-4" /> Inviter</button>
+                      <button type="button" onClick={() => sendInvite(i)} className="btn btn-secondary" disabled={!inv.email || !inv.role}><Mail className="w-4 h-4" /> Inviter</button>
                     )}
                     {invites.length > 1 && !inv.sent && (
                       <button type="button" onClick={() => setInvites((l) => l.filter((_, k) => k !== i))} className="btn btn-ghost btn-icon"><X className="w-4 h-4" /></button>
                     )}
                   </div>
                 ))}
-                <button type="button" onClick={() => setInvites((l) => [...l, { email: '', role: 'gestionnaire', sent: false }])} className="btn btn-ghost btn-sm"><Plus className="w-4 h-4" /> Ajouter une personne</button>
+                <button type="button" onClick={() => setInvites((l) => [...l, { email: '', role: '', sent: false }])} className="btn btn-ghost btn-sm"><Plus className="w-4 h-4" /> Ajouter une personne</button>
               </div>
               <div className="rounded-ui bg-gray-50 p-4 text-ui-sm text-gray-600 space-y-1">
                 {ROLES.map(([r, l]) => <div key={r}><span className="font-medium text-gray-900">{l}</span> : {ROLE_HINTS[r]}</div>)}
