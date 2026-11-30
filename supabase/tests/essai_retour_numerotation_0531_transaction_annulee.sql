@@ -126,7 +126,8 @@ begin
       (select max((regexp_match(i.reference, '([0-9]+)$'))[1]::bigint) from public.invoices i
         where i.issued_at is not null and i.company_id = v_company
           and (i.type = p_type or (coalesce(s.shared_counter, false) and i.type in ('invoice', 'credit_note')))
-          and (position('{PREFIXE}' in coalesce(s.number_format, '{PREFIXE}')) = 0 or i.reference like v_prefix || '%')), 0);
+          and (position('{PREFIXE}' in coalesce(s.number_format, '{PREFIXE}')) = 0 or i.reference like v_prefix || '%'
+               or (coalesce(s.shared_counter, false) and (i.reference like s.invoice_prefix || '%' or i.reference like s.credit_prefix || '%')))), 0);
   end if;
   return app.billing_format(coalesce(s.number_format, '{PREFIXE}-{AAAAMMJJ}-{N5}'), v_prefix,
                             (now() at time zone 'Europe/Paris')::date, v_last + 1);
@@ -155,7 +156,8 @@ begin
     (7, 'where i.issued_at is not null and i.type = inv.type and i.company_id = v_company and i.reference like v_prefix || ''%''',
         'where i.issued_at is not null and i.company_id = v_company'
         || ' and (i.type = inv.type or (coalesce(s.shared_counter, false) and i.type in (''invoice'', ''credit_note'')))'
-        || ' and (position(''{PREFIXE}'' in coalesce(s.number_format, ''{PREFIXE}'')) = 0 or i.reference like v_prefix || ''%'')')
+        || ' and (position(''{PREFIXE}'' in coalesce(s.number_format, ''{PREFIXE}'')) = 0 or i.reference like v_prefix || ''%'''
+        || ' or (coalesce(s.shared_counter, false) and (i.reference like s.invoice_prefix || ''%'' or i.reference like s.credit_prefix || ''%'')))')
   ) t(n, avant, apres) loop
     if position(r.avant in v_new) = 0 then
       raise exception '0531 : remplacement % introuvable dans billing_issue', r.n;
@@ -262,7 +264,8 @@ begin
         'case when inv.type = ''credit_note'' then s.credit_last_number_before else s.invoice_last_number_before end'),
     (7, 'where i.issued_at is not null and i.company_id = v_company'
         || ' and (i.type = inv.type or (coalesce(s.shared_counter, false) and i.type in (''invoice'', ''credit_note'')))'
-        || ' and (position(''{PREFIXE}'' in coalesce(s.number_format, ''{PREFIXE}'')) = 0 or i.reference like v_prefix || ''%'')',
+        || ' and (position(''{PREFIXE}'' in coalesce(s.number_format, ''{PREFIXE}'')) = 0 or i.reference like v_prefix || ''%'''
+        || ' or (coalesce(s.shared_counter, false) and (i.reference like s.invoice_prefix || ''%'' or i.reference like s.credit_prefix || ''%'')))',
         'where i.issued_at is not null and i.type = inv.type and i.company_id = v_company and i.reference like v_prefix || ''%''')
   ) t(n, avant, apres) loop
     if position(r.avant in v_new) = 0 then

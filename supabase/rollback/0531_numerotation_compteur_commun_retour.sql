@@ -88,7 +88,8 @@ begin
         'case when inv.type = ''credit_note'' then s.credit_last_number_before else s.invoice_last_number_before end'),
     (7, 'where i.issued_at is not null and i.company_id = v_company'
         || ' and (i.type = inv.type or (coalesce(s.shared_counter, false) and i.type in (''invoice'', ''credit_note'')))'
-        || ' and (position(''{PREFIXE}'' in coalesce(s.number_format, ''{PREFIXE}'')) = 0 or i.reference like v_prefix || ''%'')',
+        || ' and (position(''{PREFIXE}'' in coalesce(s.number_format, ''{PREFIXE}'')) = 0 or i.reference like v_prefix || ''%'''
+        || ' or (coalesce(s.shared_counter, false) and (i.reference like s.invoice_prefix || ''%'' or i.reference like s.credit_prefix || ''%'')))',
         'where i.issued_at is not null and i.type = inv.type and i.company_id = v_company and i.reference like v_prefix || ''%''')
   ) t(n, avant, apres) loop
     if position(r.avant in v_new) = 0 then
