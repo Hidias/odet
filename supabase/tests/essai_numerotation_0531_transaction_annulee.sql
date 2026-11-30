@@ -1275,9 +1275,11 @@ begin
       v_r1 := public.daily_maintenance();
       v_r2 := public.daily_maintenance();
       execute 'reset role';
-      if (select status from public.sessions where id = v_sm) = 'completed' then
-        v_lines := v_lines || 'OK      base  0376 : session passée marquée terminée'::text;
-      else v_fail := v_fail + 1; v_lines := v_lines || 'ÉCHEC   base  0376 : session passée marquée terminée'::text; end if;
+      -- Depuis 0528 (B126, partie 3), une session passée sort de la planification vers « À clôturer » (to_close),
+      -- puis « À facturer » quand sa clôture est complète ; « Terminée » vient après la facture.
+      if (select status from public.sessions where id = v_sm) in ('to_close', 'to_invoice', 'completed') then
+        v_lines := v_lines || 'OK      base  0376 : session passée sortie de la planification (À clôturer, 0528)'::text;
+      else v_fail := v_fail + 1; v_lines := v_lines || 'ÉCHEC   base  0376 : session passée sortie de la planification (À clôturer, 0528)'::text; end if;
       if (v_r2->>'sessions_terminees')::int = 0 and (v_r2->>'rappels')::int = 0 and (v_r2->>'alertes_qualite')::int = 0
          and (v_r2->>'factures_en_retard')::int = 0 and (v_r2->>'factures_dues')::int = 0 then
         v_lines := v_lines || 'OK      base  0376 : relancée le même jour, ne refait rien'::text;
