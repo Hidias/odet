@@ -18,6 +18,9 @@ export const SMTP_PRESETS = {
   gmail: { smtp_host: 'smtp.gmail.com', smtp_port: 587, smtp_secure: false, imap_host: 'imap.gmail.com' },
   outlook: { smtp_host: 'smtp.office365.com', smtp_port: 587, smtp_secure: false, imap_host: 'outlook.office365.com' },
   orange: { smtp_host: 'smtp.orange.fr', smtp_port: 465, smtp_secure: true, imap_host: 'imap.orange.fr' },
+  // o2switch : un serveur par hébergement (nom.o2switch.net), le même pour l'envoi et la réception ; port 465 SSL, IMAP 993
+  // SSL, identifiant = adresse complète (faq.o2switch.fr, « Créer et gérer des adresses emails »). Pas de serveur en dur.
+  o2switch: { smtp_host: '', smtp_port: 465, smtp_secure: true, imap_host: '' },
 }
 
 // Fournisseur d'une adresse d'après ses serveurs de messagerie (MX) : Gmail et Google Workspace, Microsoft 365, IONOS,
@@ -36,18 +39,32 @@ async function detecterFournisseur(email) {
     if (/ionos|1and1|kundenserver/.test(hotes)) return /exchange/.test(hotes) ? 'ionos-exchange' : 'ionos-basic'
     if (/ovh\.net/.test(hotes)) return 'ovh'
     if (/orange\.fr/.test(hotes)) return 'orange'
+    if (/o2switch\.net/.test(hotes)) return 'o2switch'
   } catch { /* domaine inconnu ou réseau : pas de proposition */ }
   return null
 }
 
-function smtpSettings(body, existing) {
+export function smtpSettings(body, existing) {
   const preset = body.preset ? SMTP_PRESETS[body.preset] : null
+  const smtp_host = String(body.smtpHost || preset?.smtp_host || existing?.smtp_host || '').trim().toLowerCase()
   return {
-    smtp_host: body.smtpHost || preset?.smtp_host || existing?.smtp_host || '',
+    smtp_host,
     smtp_port: Number(body.smtpPort || preset?.smtp_port || existing?.smtp_port || 587),
     smtp_secure: typeof body.smtpSecure === 'boolean' ? body.smtpSecure : (preset?.smtp_secure ?? existing?.smtp_secure ?? false),
-    imap_host: body.imapHost || preset?.imap_host || existing?.imap_host || null,
+    // o2switch (et tout serveur *.o2switch.net) : la réception est sur le même serveur que l'envoi
+    imap_host: body.imapHost || preset?.imap_host || (/\.o2switch\.net$/.test(smtp_host) ? smtp_host : null) || existing?.imap_host || null,
   }
+}
+
+// Réglages déjà employés dans l'organisme pour le même domaine (ex. le serveur o2switch saisi par le premier collègue) :
+// proposés tels quels, pour que personne n'ait à les ressaisir. Jamais de mot de passe ni d'adresse d'un collègue.
+async function reglagesDuDomaine(email) {
+  const domaine = String(email || '').split('@')[1]?.trim().toLowerCase()
+  if (!domaine || !/^[a-z0-9.-]+$/.test(domaine)) return null
+  const { data } = await supabase.from('user_email_configs').select('email, smtp_host, smtp_port, smtp_secure, imap_host')
+    .ilike('email', `%@${domaine}`).eq('is_active', true).not('last_tested_at', 'is', null).limit(20)
+  const ok = (data || []).find((c) => String(c.email).toLowerCase().endsWith(`@${domaine}`) && String(c.smtp_host || '').length > 0)
+  return ok ? { smtpHost: ok.smtp_host, smtpPort: ok.smtp_port, smtpSecure: !!ok.smtp_secure, imapHost: ok.imap_host || null } : null
 }
 
 async function handler(req, res) {
@@ -59,7 +76,8 @@ async function handler(req, res) {
 
   try {
     if (method === 'GET' && req.query?.detect) {
-      return res.status(200).json({ preset: await detecterFournisseur(req.query.detect) })
+      const [preset, reglages] = await Promise.all([detecterFournisseur(req.query.detect), reglagesDuDomaine(req.query.detect)])
+      return res.status(200).json({ preset, reglages })
     }
 
     if (method === 'GET') {
