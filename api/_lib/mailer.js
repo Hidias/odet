@@ -419,7 +419,7 @@ export function normalizeBodyStyles(body) {
  */
 export function wrapEmailHTML(body, sender, org, variant = 'standard') {
   return `
-    <div style="font-family: Arial, sans-serif; font-size: 14px; line-height: 1.6; color: #333; max-width: 800px;">
+    <div style="font-family: Arial, sans-serif; font-size: 14px; line-height: 1.6; color: #333;">
       ${normalizeBodyStyles(body || '')}
       ${finirParCordialement(htmlEnTexte(body)) ? '' : '<p style="font-family:Arial,sans-serif;font-size:14px;line-height:1.6;color:#333;margin:16px 0 10px 0;">Bien cordialement,</p>'}
       ${buildSignatureHTML(sender, org, variant)}

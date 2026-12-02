@@ -133,7 +133,7 @@ async function handler(req, res) {
     const notesHtml = notes ? `<p style="margin:16px 0;padding:12px;background:#f3f4f6;border-radius:6px;font-size:13px;"><strong>📝 Notes :</strong><br>${notes.replace(/\n/g, '<br>')}</p>` : ''
 
     const htmlBody = `
-      <div style="font-family:Arial,sans-serif;max-width:800px;">
+      <div style="font-family:Arial,sans-serif;">
         <h2 style="color:#1a3a4a;margin-bottom:4px;">Récapitulatif comptable : ${orgForMail.name}</h2>
         <p style="color:#6b7280;font-size:13px;margin-top:0;">Envoyé le ${today} • ${transactions.length} opération(s) • ${mailAttachments.length} pièce(s) jointe(s)</p>
 

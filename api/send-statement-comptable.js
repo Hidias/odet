@@ -100,7 +100,7 @@ async function handler(req, res) {
       : ''
 
     const htmlBody = `
-      <div style="font-family:Arial,sans-serif;max-width:700px;">
+      <div style="font-family:Arial,sans-serif;">
         <h2 style="color:#1a3a4a;margin-bottom:4px;">🏦 Relevé bancaire — ${periodeLabel}</h2>
         <p style="color:#6b7280;font-size:13px;margin-top:0;">
           ${st.account_label || 'Compte professionnel'} • arrêté au ${fmtDateFR(st.period_end)}
