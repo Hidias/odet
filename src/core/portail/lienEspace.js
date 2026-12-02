@@ -1,7 +1,7 @@
 import QRCode from 'qrcode'
 import { supabase } from '../supabase'
 import { publicBaseUrl } from '../org/orgUtils'
-import { setF } from '../pdf/layout'
+import { setF, dessinerBoutonLien, HAUTEUR_BOUTON_LIEN } from '../pdf/layout'
 
 // Encadré « Signer en ligne » des devis et conventions (décision de H, 21/10, 21 h 55) : le lien vers l'espace
 // client est dans le document, pas dans le corps du mail (les mails sans lien passent mieux les filtres). L'adresse,
@@ -22,17 +22,17 @@ export async function lienEspaceClient(clientId) {
   }
 }
 
-export const TEXTE_EN_LIGNE = 'Consultez et signez ce document dans votre espace client : scannez le QR code ou saisissez l\'adresse ci-dessous. Vous pouvez aussi le signer et nous le retourner.'
+export const TEXTE_EN_LIGNE = 'Consultez et signez ce document dans votre espace client : cliquez sur le bouton ci-dessous ou scannez le QR code. Vous pouvez aussi le signer et nous le retourner.'
 // Version courte, quand l'encadré se place à côté du cadre de signature (devis : pas de page en plus)
-export const TEXTE_EN_LIGNE_COURT = 'Scannez le QR code ou saisissez l\'adresse pour consulter et signer en ligne.'
+export const TEXTE_EN_LIGNE_COURT = 'Cliquez sur le bouton ou scannez le QR code pour consulter et signer en ligne.'
 
-const mesures = (compact) => (compact ? { qrS: 22, taille: 7.8, url: 6.6, pas: 3.5, pasUrl: 3 } : { qrS: 26, taille: 8.5, url: 8, pas: 4, pasUrl: 3.6 })
+const mesures = (compact) => (compact ? { qrS: 22, taille: 7.8, pas: 3.5 } : { qrS: 26, taille: 8.5, pas: 4 })
 
 // Encadré « Répondre en ligne » du questionnaire de satisfaction entreprise (invitation à donner son avis, 07/11) :
 // même encadré, autres textes
 export const TEXTES_AVIS = {
   titre: 'RÉPONDRE EN LIGNE',
-  texte: 'Vous pouvez aussi donner votre avis en ligne depuis votre espace client : scannez le QR code ou saisissez l\'adresse ci-dessous, puis « Donner mon avis » sur la formation.',
+  texte: 'Vous pouvez aussi donner votre avis en ligne depuis votre espace client : cliquez sur le bouton ci-dessous ou scannez le QR code, puis « Donner mon avis » sur la formation.',
 }
 const textesDe = (textes, compact) => ({
   titre: textes?.titre || 'SIGNER EN LIGNE',
@@ -45,9 +45,8 @@ export function hauteurEncadreEnLigne(doc, w, lien = null, compact = false, text
   const tw = w - m.qrS - 18
   setF(doc, 'normal'); doc.setFontSize(m.taille)
   const lignes = doc.splitTextToSize(textesDe(textes, compact).texte, tw).length
-  doc.setFontSize(m.url)
-  const url = lien ? doc.splitTextToSize(lien.url, tw).length : 2
-  return Math.max(m.qrS + 8, 11 + lignes * m.pas + 1.5 + url * m.pasUrl + 2 + 6)
+  // Bouton « Ouvrir mon espace client » à la place de l'adresse en clair (02/12)
+  return Math.max(m.qrS + 8, 11 + lignes * m.pas + 1.5 + HAUTEUR_BOUTON_LIEN + 1 + 6)
 }
 
 /** Dessine l'encadré à (x, y), largeur w ; theme = { accent, text, muted, surface, line } en [r, g, b] ; renvoie sa hauteur */
@@ -65,10 +64,8 @@ export function dessinerEncadreEnLigne(doc, theme, x, y, w, lien, compact = fals
   const lignes = doc.splitTextToSize(tx.texte, tw)
   lignes.forEach((l, i) => doc.text(l, x + 5, y + 11.5 + i * m.pas))
   let yy = y + 11.5 + lignes.length * m.pas + 1.5
-  doc.setFontSize(m.url); doc.setTextColor(...theme.accent)
-  const url = doc.splitTextToSize(lien.url, tw)
-  url.forEach((l, i) => doc.textWithLink(l, x + 5, yy + i * m.pasUrl, { url: lien.url }))
-  yy += url.length * m.pasUrl + 2
+  dessinerBoutonLien(doc, x + 5, yy - 2.5, 'Ouvrir mon espace client', lien.url, theme.accent, compact ? 7.8 : 8.5)
+  yy += HAUTEUR_BOUTON_LIEN + 1
   if (lien.code) {
     setF(doc, 'bold'); doc.setFontSize(compact ? 8.5 : 9); doc.setTextColor(...theme.text)
     doc.text(`Code d'accès : ${lien.code}`, x + 5, yy + 1)
