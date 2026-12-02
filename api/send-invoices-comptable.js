@@ -1,7 +1,7 @@
 // api/send-invoices-comptable.js
 // Envoi mensuel des factures clients (PDF) + récap au comptable
 
-import { getSupabaseAdmin, getMailer, sendWithRetry, buildSignatureHTML, getOrg, getSender } from './_lib/mailer.js'
+import { getSupabaseAdmin, getMailer, sendWithRetry, buildSignatureHTML, getOrg, getSender, expediteur } from './_lib/mailer.js'
 import { loadTeam, payerLabel } from './_lib/team.js'
 import { getComptableConfig } from './_lib/comptable.js'
 import { requireRight, clientDeLAppelant, FINANCE } from './_lib/auth.js'
@@ -312,7 +312,7 @@ async function handler(req, res) {
     const subject = `[${orgForMail.name}] Factures clients — ${monthLabel || 'Récap'} (${facturesOnly.length} facture(s)${overdue.length > 0 ? `, ${overdue.length} en retard` : ''})`
 
     const mailOptions = {
-      from: `"${(orgForMail.name || '').replace(/"/g, '')}" <${fromEmail}>`,
+      from: expediteur(await getSender(supabase, fromEmail), orgForMail, fromEmail),
       to: comptable.to,
       ...(comptable.cc ? { cc: comptable.cc } : {}),
       ...(comptable.bcc ? { bcc: comptable.bcc } : {}),

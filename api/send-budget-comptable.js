@@ -1,7 +1,7 @@
 // api/send-budget-comptable.js
 // Envoi hebdomadaire des factures + récap au comptable
 
-import { getSupabaseAdmin, getMailer, sendWithRetry, buildSignatureHTML, getOrg, getSender } from './_lib/mailer.js'
+import { getSupabaseAdmin, getMailer, sendWithRetry, buildSignatureHTML, getOrg, getSender, expediteur } from './_lib/mailer.js'
 import { loadTeam, payerLabel } from './_lib/team.js'
 import { getComptableConfig } from './_lib/comptable.js'
 import { requireRight, FINANCE } from './_lib/auth.js'
@@ -175,7 +175,7 @@ async function handler(req, res) {
     const subject = `[${orgForMail.name}] Pièces comptables — ${today} (${transactions.length} opérations)`
 
     const mailOptions = {
-      from: `"${(orgForMail.name || '').replace(/"/g, '')}" <${fromEmail}>`,
+      from: expediteur(await getSender(supabase, fromEmail), orgForMail, fromEmail),
       to: comptable.to,
       ...(comptable.cc ? { cc: comptable.cc } : {}),
       ...(comptable.bcc ? { bcc: comptable.bcc } : {}),

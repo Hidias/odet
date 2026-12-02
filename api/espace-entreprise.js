@@ -1,6 +1,6 @@
 import { requireRight, requireUser, clientDeLAppelant, MANAGERS } from './_lib/auth.js'
 import { withErrorLog } from './_lib/errors.js'
-import { getSupabaseAdmin, getMailer, sendWithRetry, getOrg, getSender, buildSignatureHTML, boutonHTML } from './_lib/mailer.js'
+import { getSupabaseAdmin, getMailer, sendWithRetry, getOrg, getSender, buildSignatureHTML, boutonHTML, expediteur } from './_lib/mailer.js'
 
 // Espace entreprise avec compte (lot 2, 0046).
 //  - inviter (droit « Gérer l'espace entreprise ») : crée le compte au rôle « entreprise » relié au client et au
@@ -188,7 +188,7 @@ async function envoyerAcces(req, res, ctx, appelant) {
   else html = html.replace(esc(acces.access_code), `<strong style="font-size:18px;letter-spacing:3px">${esc(acces.access_code)}</strong>`)
   html += buildSignatureHTML(sender, org)
   await sendWithRetry(mailer.transporter, {
-    from: `"${sender.name} - ${nomOrg}" <${mailer.emailConfig.email}>`, to, bcc: org.email_bcc || undefined,
+    from: expediteur(sender, { ...org, name: nomOrg }, mailer.emailConfig.email), to, bcc: org.email_bcc || undefined,
     subject: sujet, text: texte, html,
   }, 3)
   try { mailer.transporter.close() } catch { /* ignore */ }

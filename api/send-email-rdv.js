@@ -2,7 +2,7 @@
 // Envoie un email de compte-rendu via le SMTP de l'expéditeur, avec nouvel essai
 // Les PJ sont récupérées depuis Supabase Storage (pas en JSON body → évite la limite 4.5MB Vercel)
 
-import { getSupabaseAdmin, getMailer, sendWithRetry, getOrg, getSender, buildSignatureHTML, wrapEmailHTML, finirParCordialement } from './_lib/mailer.js'
+import { getSupabaseAdmin, getMailer, sendWithRetry, getOrg, getSender, buildSignatureHTML, wrapEmailHTML, finirParCordialement, expediteur } from './_lib/mailer.js'
 import { requireRight, SALES, isSafeStoragePath } from './_lib/auth.js'
 import { withErrorLog } from './_lib/errors.js'
 
@@ -80,7 +80,7 @@ async function handler(req, res) {
         htmlBody += `${finirParCordialement(body) ? '' : '<br><br><p style="margin: 0;">Bien cordialement,</p>'}${buildSignatureHTML(sender, org)}`
 
     const mailOptions = {
-      from: `"${sender.name}" <${emailConfig.email}>`,
+      from: expediteur(sender, org, emailConfig.email),
       to,
       bcc: org.email_bcc || undefined,
       subject,

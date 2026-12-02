@@ -319,6 +319,22 @@ export function finirParCordialement(texte) {
   return /^(?:(?:bien|tr[eè]s)\s+)?cordialement[\s,.!]*$/i.test(derniere)
 }
 
+/**
+ * En-tête « De » d'un email : « Prénom Nom | Organisme » quand il part de la boîte d'une personne,
+ * le nom de l'organisme seul pour une boîte commune (contact@, factures@…). Décision de H du 02/12/2026,
+ * alignée sur les noms d'expéditeur réglés dans les messageries.
+ * @param {object} sender résultat de getSender()
+ * @param {object} org résultat de getOrg() ou getOrgForCompany()
+ * @param {string} email adresse d'envoi
+ */
+export function expediteur(sender, org, email) {
+  const propre = (v) => String(v || '').replace(/["\r\n<>]/g, '').trim()
+  const nomOrg = propre(org?.name)
+  const nom = sender && !sender.isOrg ? propre(sender.name) : ''
+  const affiche = nom && nomOrg && nom !== nomOrg ? `${nom} | ${nomOrg}` : (nom || nomOrg)
+  return affiche ? `"${affiche}" <${email}>` : email
+}
+
 // ---- HTML : signature et habillage -----------------------------------------
 /**
  * Bloc de signature (modèle « sobre », choisi par H le 19/10) : logo à gauche, filet de la couleur d'accent,
@@ -403,7 +419,7 @@ export function normalizeBodyStyles(body) {
  */
 export function wrapEmailHTML(body, sender, org, variant = 'standard') {
   return `
-    <div style="font-family: Arial, sans-serif; font-size: 14px; line-height: 1.6; color: #333; max-width: 650px;">
+    <div style="font-family: Arial, sans-serif; font-size: 14px; line-height: 1.6; color: #333; max-width: 800px;">
       ${normalizeBodyStyles(body || '')}
       ${finirParCordialement(htmlEnTexte(body)) ? '' : '<p style="font-family:Arial,sans-serif;font-size:14px;line-height:1.6;color:#333;margin:16px 0 10px 0;">Bien cordialement,</p>'}
       ${buildSignatureHTML(sender, org, variant)}

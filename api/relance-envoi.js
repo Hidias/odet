@@ -17,7 +17,7 @@
 //   POST /api/relance-envoi { id, action: 'envoi', destinataire }  → envoi au destinataire vu dans l'aperçu
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { getSupabaseAdmin, getMailer, sendWithRetry, getOrgForCompany, getSender, buildSignatureHTML, finirParCordialement, isTestEnvironment } from './_lib/mailer.js'
+import { getSupabaseAdmin, getMailer, sendWithRetry, getOrgForCompany, getSender, buildSignatureHTML, finirParCordialement, isTestEnvironment, expediteur } from './_lib/mailer.js'
 import { requireRight, clientDeLAppelant, refusVueGroupe, OFFICE_WRITE } from './_lib/auth.js'
 import { withErrorLog } from './_lib/errors.js'
 import { texteEnHtml } from '../src/core/html.js'
@@ -98,7 +98,7 @@ async function handler(req, res) {
     const redirige = envoiRedirige(mailer, await getOrgForCompany(admin, null))
     try {
       await sendWithRetry(mailer.transporter, {
-        from: `"${sender.name}" <${mailer.emailConfig.email}>`, to: mailer.emailConfig.email,
+        from: expediteur(sender, org, mailer.emailConfig.email), to: mailer.emailConfig.email,
         subject: `[Test] ${mail.sujet}`, text: mail.texte, html: mail.html,
       }, 1)
     } finally { try { mailer.transporter.close() } catch {} }
@@ -128,8 +128,9 @@ async function handler(req, res) {
   }
   let mail
   let sender
+  let org
   try {
-    const org = await getOrgForCompany(admin, r.company_id)
+    org = await getOrgForCompany(admin, r.company_id)
     sender = await getSender(admin, mailer.emailConfig.email)
     mail = { ...mailDeRelance({ objet: r.objet, texte: r.texte }, sender, org), bcc: org.email_bcc || undefined }
   } catch (err) {
@@ -139,7 +140,7 @@ async function handler(req, res) {
   }
   try {
     const info = await sendWithRetry(mailer.transporter, {
-      from: `"${sender.name}" <${mailer.emailConfig.email}>`,
+      from: expediteur(sender, org, mailer.emailConfig.email),
       to: r.destinataire,
       bcc: mail.bcc,
       subject: mail.sujet, text: mail.texte, html: mail.html,

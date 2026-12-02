@@ -21,6 +21,7 @@ vi.mock('../api/_lib/mailer.js', async (orig) => {
   const vrai = await orig()
   return {
     finirParCordialement: vrai.finirParCordialement,
+    expediteur: vrai.expediteur,
     buildSignatureHTML: () => '<div>SIGNATURE</div>',
     isTestEnvironment: () => etat.testEnv,
     getSupabaseAdmin: () => ({

@@ -1,7 +1,7 @@
 // api/send-quote-email.js
 // Envoyer un devis par email via SMTP (utilise user_email_configs existant)
 
-import { getSupabaseAdmin, getMailer, sendWithRetry, getOrg, getSender, buildSignatureHTML, decrypt, boutonHTML, finirParCordialement } from './_lib/mailer.js'
+import { getSupabaseAdmin, getMailer, sendWithRetry, getOrg, getSender, buildSignatureHTML, decrypt, boutonHTML, finirParCordialement, expediteur } from './_lib/mailer.js'
 import { saveToSentFolder } from './_lib/save-to-sent.js'
 import { requireRight, SALES } from './_lib/auth.js'
 import { withErrorLog } from './_lib/errors.js'
@@ -76,7 +76,7 @@ async function handler(req, res) {
 
     // 5. Construire les options du mail
     const mailOptions = {
-      from: `"${sender.name} - ${org.name}" <${emailConfig.email}>`,
+      from: expediteur(sender, org, emailConfig.email),
       to: to,
       bcc: org.email_bcc || undefined,
       subject: subject,
