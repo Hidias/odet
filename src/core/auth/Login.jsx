@@ -68,7 +68,7 @@ export default function Login() {
             <div className="text-nav-fg/70 mt-2 text-lg">{branding.org_name}</div>
           )}
           <p className="text-nav-fg/60 mt-6 max-w-md">
-            Sessions, stagiaires, documents, qualité et facturation au même endroit.
+            Équipe, clients, formateurs et stagiaires : chacun retrouve ses documents et ses démarches au même endroit.
           </p>
         </div>
         <div className="text-nav-fg/40 text-ui-sm">
@@ -85,7 +85,7 @@ export default function Login() {
           </div>
 
           <h2 className="font-display font-semibold text-2xl text-gray-900">Connexion</h2>
-          <p className="text-gray-500 mt-1 mb-6">Accédez à votre espace de gestion.</p>
+          <p className="text-gray-500 mt-1 mb-6">Accédez à votre espace avec votre adresse e-mail.</p>
 
           {error && (
             <div className="mb-4 p-3 rounded-ui-sm flex items-center gap-2 text-ui" style={{ background: 'rgb(var(--c-danger-bg))', color: 'rgb(var(--c-danger))' }}>
@@ -126,9 +126,12 @@ export default function Login() {
           </form>
           <button type="button" onClick={forgot} className="mt-4 text-ui-sm text-gray-500 hover:text-gray-800 underline">Mot de passe oublié</button>
 
-          <p className="text-ui-sm text-gray-400 mt-8 text-center">
-            Accès réservé aux utilisateurs autorisés par {branding.org_name || 'votre organisme'}.
-          </p>
+          {/* Page d'accueil de l'espace (02/12) : ceux qui n'ont pas de compte passent par le lien et le code reçus */}
+          <div className="mt-8 rounded-ui bg-gray-50 px-4 py-3 text-ui-sm text-gray-600">
+            <p className="font-medium text-gray-700">Pas encore de compte ?</p>
+            <p className="mt-1">Stagiaire : ouvrez votre convocation et touchez le bouton « Ouvrir mon portail stagiaire », puis saisissez votre code personnel.</p>
+            <p className="mt-1">Client : ouvrez votre devis ou votre convention et touchez « Ouvrir mon espace client », puis saisissez votre code d'accès.</p>
+          </div>
         </div>
       </div>
     </div>
