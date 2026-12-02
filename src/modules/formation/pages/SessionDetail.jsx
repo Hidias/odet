@@ -3,7 +3,7 @@ import { PageHeader } from '../../../ui/PageHeader'
 import { fichierDeLInstance } from '../../../core/fichiersInstance'
 import { StatusBadge } from '../../../ui/StatusBadge'
 import { orgName } from '../../../core/org/currentOrg'
-import { Fragment, useEffect, useState } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import { useParams, Link, useNavigate } from 'react-router-dom'
 import { useDataStore, useAuthStore } from '../../../core/store'
 import { downloadDocument, downloadAllDocuments, generatePDF, generateAllPDF, setOrganization } from '../pdf/pdfGenerator'
@@ -3127,7 +3127,22 @@ ${trainer ? `${trainer.first_name} ${trainer.last_name}` : orgName()}`
   }
   
   // Créer un nouveau stagiaire depuis la session
+  // Un seul enregistrement à la fois (02/12) : des clics répétés pendant l'enregistrement créaient autant de fiches
+  // (9 fiches identiques créées en 18 secondes, une seule rattachée à la session)
+  const creationStagiaireEnCours = useRef(false)
+  const [creationStagiaire, setCreationStagiaire] = useState(false)
   const handleCreateNewTrainee = async () => {
+    if (creationStagiaireEnCours.current) return
+    creationStagiaireEnCours.current = true
+    setCreationStagiaire(true)
+    try {
+      await creerEtAjouterStagiaire()
+    } finally {
+      creationStagiaireEnCours.current = false
+      setCreationStagiaire(false)
+    }
+  }
+  const creerEtAjouterStagiaire = async () => {
     if (!newTraineeForm.first_name || !newTraineeForm.last_name) {
       toast.error('Nom et prénom obligatoires')
       return
@@ -6265,9 +6280,9 @@ ${trainer ? `${trainer.first_name} ${trainer.last_name}` : orgName()}`
             </div>
             <div className="flex justify-end gap-2 p-4 border-t">
               <button onClick={() => setShowNewTraineeModal(false)} className="btn btn-secondary">Annuler</button>
-              <button onClick={handleCreateNewTrainee} className="btn btn-primary flex items-center gap-2">
+              <button onClick={handleCreateNewTrainee} disabled={creationStagiaire} className="btn btn-primary flex items-center gap-2">
                 <Plus className="w-4 h-4" />
-                Créer et ajouter
+                {creationStagiaire ? 'Enregistrement…' : 'Créer et ajouter'}
               </button>
             </div>
           </div>
