@@ -7,7 +7,7 @@
 //  - autres rôles : uniquement une boîte appartenant à l'utilisateur appelant (user_email_configs.user_id).
 // La ligne mailing_sends visée doit correspondre au destinataire (et au jeton de désabonnement pour une campagne).
 
-import { getSupabaseAdmin, getMailer, getMailerByEmail, sendWithRetry, getOrg, getSender, wrapEmailHTML } from './_lib/mailer.js'
+import { getSupabaseAdmin, getMailer, getMailerByEmail, sendWithRetry, getOrg, getSender, wrapEmailHTML, expediteur } from './_lib/mailer.js'
 import { requireRight, SALES, ADMINS } from './_lib/auth.js'
 import { withErrorLog } from './_lib/errors.js'
 
@@ -90,7 +90,7 @@ function buildUnsubscribeFooter(org, token) {
     org.qualiopi ? 'Organisme certifié Qualiopi' : '',
   ].filter(Boolean).join(' &nbsp;|&nbsp; ')
   return `
-    <table cellpadding="0" cellspacing="0" style="margin-top: 28px; border-top: 1px solid #e5e7eb; width: 100%; max-width: 650px; border-collapse: collapse;">
+    <table cellpadding="0" cellspacing="0" style="margin-top: 28px; border-top: 1px solid #e5e7eb; width: 100%; max-width: 800px; border-collapse: collapse;">
       <tr>
         <td style="padding-top: 12px;">
           <p style="font-family: Arial, sans-serif; font-size: 11px; color: #9ca3af; margin: 0 0 6px 0; line-height: 1.6;">
@@ -171,7 +171,7 @@ async function handler(req, res) {
     const mailOptions = {
       ...(messageId ? { messageId } : {}),
       ...(unsubHeaders ? { headers: unsubHeaders } : {}),
-      from: `"${org.name}" <${senderEmail}>`,
+      from: expediteur(sender, org, senderEmail),
       replyTo: `"${sender.name}" <${senderEmail}>`,
       to,
       subject,

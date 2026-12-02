@@ -16,7 +16,7 @@
 //   POST /api/evaluations-froid { ids: [id], test: true }      → un exemple à l'adresse de la personne connectée
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { getSupabaseAdmin, getMailer, sendWithRetry, getOrg, getSender, buildSignatureHTML, finirParCordialement, isTestEnvironment } from './_lib/mailer.js'
+import { getSupabaseAdmin, getMailer, sendWithRetry, getOrg, getSender, buildSignatureHTML, finirParCordialement, isTestEnvironment, expediteur } from './_lib/mailer.js'
 import { envoiRedirige, MESSAGE_TEST, MESSAGE_REDIRIGE } from './relance-envoi.js'
 import { requireRight, clientDeLAppelant, OFFICE_WRITE } from './_lib/auth.js'
 import { appUrl } from './_lib/internal.js'
@@ -167,7 +167,7 @@ async function handler(req, res) {
     if (!t) return res.status(400).json({ error: 'Rien à prévisualiser' })
     try {
       await sendWithRetry(mailer.transporter, {
-        from: `"${sender.name}" <${mailer.emailConfig.email}>`, to: mailer.emailConfig.email,
+        from: expediteur(sender, org, mailer.emailConfig.email), to: mailer.emailConfig.email,
         subject: `[Test] ${t.sujet}`, text: t.corps,
         html: `${htmlDe(t.corps)}${finirParCordialement(t.corps) ? '' : '<br><br><p style="margin: 0;">Bien cordialement,</p>'}${buildSignatureHTML(sender, org)}`,
       }, 1)
@@ -215,7 +215,7 @@ async function handler(req, res) {
       const t = groupe[0].cible === 'stagiaire' ? texteStagiaire(groupe[0], org.name, base) : texteContact(groupe, org.name, base, jetons.get(clientDuGroupe(groupe)) || null)
       try {
         const info = await sendWithRetry(mailer.transporter, {
-          from: `"${sender.name}" <${mailer.emailConfig.email}>`,
+          from: expediteur(sender, org, mailer.emailConfig.email),
           to: groupe[0].destinataire,
           bcc: org.email_bcc || undefined,
           subject: t.sujet,

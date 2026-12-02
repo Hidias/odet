@@ -1,7 +1,7 @@
 // api/send-email-session.js
 // Envoyer les documents de session (avant/après formation) par email
 
-import { getSupabaseAdmin, getMailer, sendWithRetry, getOrg, getSender, buildSignatureHTML, wrapEmailHTML, finirParCordialement } from './_lib/mailer.js'
+import { getSupabaseAdmin, getMailer, sendWithRetry, getOrg, getSender, buildSignatureHTML, wrapEmailHTML, finirParCordialement, expediteur } from './_lib/mailer.js'
 import { mot } from '../src/core/genre.js'
 import { requireRight, OFFICE_WRITE, isSafeStoragePath } from './_lib/auth.js'
 import { withErrorLog } from './_lib/errors.js'
@@ -101,7 +101,7 @@ async function handler(req, res) {
     htmlBody += `${finirParCordialement(body) ? '' : '<br><br><p style="margin: 0;">Bien cordialement,</p>'}${buildSignatureHTML(sender, org)}`
     
     const mailOptions = {
-      from: `"${sender.name}" <${emailConfig.email}>`,
+      from: expediteur(sender, org, emailConfig.email),
       to: to,
       bcc: org.email_bcc || undefined,
       subject: subject,
@@ -183,7 +183,7 @@ async function handler(req, res) {
         const texte = `Bonjour ${t.first_name || ''},\n\nVous êtes ${mot('inscrit', t.gender)} à la formation « ${titre} »${quand ? ` ${quand}` : ''}${ses?.start_time ? ` à partir de ${String(ses.start_time).slice(0, 5).replace(':', ' h ')}` : ''}${lieu ? `, ${lieu}` : ''}.\n\nVotre convocation est jointe à ce message. Elle contient un QR code et un lien vers votre espace stagiaire : vous pourrez y compléter vos informations, indiquer vos attentes et faire un court test de positionnement avant la formation.\n\nPour toute question, répondez simplement à ce message.`
         try {
           await sendWithRetry(transporter, {
-            from: `"${sender.name}" <${emailConfig.email}>`,
+            from: expediteur(sender, org, emailConfig.email),
             to: mail,
             bcc: org.email_bcc || undefined,
             subject: `Convocation : ${titre}${ses?.start_date ? ` (${new Date(`${ses.start_date}T12:00:00`).toLocaleDateString('fr-FR')})` : ''}`,

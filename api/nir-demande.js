@@ -14,7 +14,7 @@
 // l'identifiant de l'autorisation. Mode démonstration et environnement de test : redirection habituelle.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { getSupabaseAdmin, getMailer, getMailerByEmail, getSender, getOrg, buildSignatureHTML, sendWithRetry } from './_lib/mailer.js'
+import { getSupabaseAdmin, getMailer, getMailerByEmail, getSender, getOrg, buildSignatureHTML, sendWithRetry, expediteur } from './_lib/mailer.js'
 import { internalMailer } from './_lib/internal.js'
 import { requireRight, OFFICE_WRITE, clientDeLAppelant } from './_lib/auth.js'
 import { withErrorLog } from './_lib/errors.js'
@@ -109,7 +109,7 @@ async function handler(req, res) {
   const { sujet, corps, fichier } = texteDemande(d, org.app_name || org.name || '')
   try {
     await sendWithRetry(mailer.transporter, {
-      from: `"${String(sender.name || '').replace(/"/g, '')}" <${mailer.fromEmail}>`,
+      from: expediteur(sender, org, mailer.fromEmail),
       to: d.email,
       bcc: org.email_bcc || undefined,
       subject: sujet,

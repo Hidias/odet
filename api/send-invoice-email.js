@@ -2,7 +2,7 @@
 // Envoi d'une facture (ou d'une relance) par email, avec PDF Factur-X en pièce jointe.
 // Expéditeur : la configuration email de l'utilisateur connecté uniquement (pas de repli vers la boîte d'un tiers).
 
-import { getSupabaseAdmin, getMailer, sendWithRetry, getOrg, getSender, wrapEmailHTML, decrypt } from './_lib/mailer.js'
+import { getSupabaseAdmin, getMailer, sendWithRetry, getOrg, getSender, wrapEmailHTML, decrypt, expediteur } from './_lib/mailer.js'
 import { saveToSentFolder } from './_lib/save-to-sent.js'
 import { requireRight, BILLING } from './_lib/auth.js'
 import { withErrorLog } from './_lib/errors.js'
@@ -49,7 +49,7 @@ async function handler(req, res) {
     bccSet.delete(to)
 
     const mailOptions = {
-      from: `"${org.name}" <${senderEmail}>`,
+      from: expediteur(sender, org, senderEmail),
       replyTo: `"${sender.name}" <${senderEmail}>`,
       to,
       bcc: [...bccSet].join(', ') || undefined,

@@ -1,6 +1,6 @@
 import { getAdminClient, requireRight, clientDeLAppelant, MANAGERS } from './_lib/auth.js'
 import { withErrorLog } from './_lib/errors.js'
-import { getMailer, sendWithRetry, getOrg, getSender, buildSignatureHTML, boutonHTML } from './_lib/mailer.js'
+import { getMailer, sendWithRetry, getOrg, getSender, buildSignatureHTML, boutonHTML, expediteur } from './_lib/mailer.js'
 
 // Comptes formateur externe et stagiaire (lot 2, 0047). Aucun email n'est envoyé par l'application.
 //  - inviter (organisme) : { kind: 'formateur' | 'stagiaire', id, email } ; crée le compte relié à la fiche
@@ -152,7 +152,7 @@ async function envoyerExpert(req, res, b) {
   else html = html.replace(esc(ex.access_code), `<strong style="font-size:18px;letter-spacing:3px">${esc(ex.access_code)}</strong>`)
   html += buildSignatureHTML(sender, org)
   await sendWithRetry(mailer.transporter, {
-    from: `"${sender.name} - ${nomOrg}" <${mailer.emailConfig.email}>`, to: ex.email, bcc: org.email_bcc || undefined,
+    from: expediteur(sender, { ...org, name: nomOrg }, mailer.emailConfig.email), to: ex.email, bcc: org.email_bcc || undefined,
     subject: sujet, text: texte, html,
   }, 3)
   try { mailer.transporter.close() } catch { /* ignore */ }

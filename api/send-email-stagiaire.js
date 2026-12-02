@@ -1,7 +1,7 @@
 // api/send-email-stagiaire.js
 // Envoie un email individuel à un stagiaire avec ses documents en PJ
 
-import { getSupabaseAdmin, getMailer, sendWithRetry, getOrg, getSender, buildSignatureHTML, wrapEmailHTML, finirParCordialement } from './_lib/mailer.js'
+import { getSupabaseAdmin, getMailer, sendWithRetry, getOrg, getSender, buildSignatureHTML, wrapEmailHTML, finirParCordialement, expediteur } from './_lib/mailer.js'
 import { requireRight, OFFICE_WRITE, isSafeStoragePath } from './_lib/auth.js'
 import { withErrorLog } from './_lib/errors.js'
 
@@ -77,7 +77,7 @@ async function handler(req, res) {
 
     // 6. Copie cachée d'archivage (paramètre de l'organisme)
     const mailOptions = {
-      from: `"${sender.name}" <${emailConfig.email}>`,
+      from: expediteur(sender, org, emailConfig.email),
       to: to,
       bcc: org.email_bcc || undefined,
       subject: subject,

@@ -37,3 +37,18 @@ describe('signature et logo Qualiopi', () => {
     expect(existsSync(new URL('../public/branding/qualiopi-processus-certifie.png', import.meta.url))).toBe(true)
   })
 })
+
+describe('nom de l’expéditeur', async () => {
+  const { expediteur } = await import('../api/_lib/mailer.js')
+  it('affiche « Prénom Nom | Organisme » pour la boîte d’une personne', () => {
+    expect(expediteur({ name: 'Hicham Saidi', isOrg: false }, { name: 'GLD Sécurité' }, 'hsaidi@gldsecurite.fr'))
+      .toBe('"Hicham Saidi | GLD Sécurité" <hsaidi@gldsecurite.fr>')
+  })
+  it('affiche l’organisme seul pour une boîte commune', () => {
+    expect(expediteur({ name: 'GLD Sécurité', isOrg: true }, { name: 'GLD Sécurité' }, 'contact@gldsecurite.fr'))
+      .toBe('"GLD Sécurité" <contact@gldsecurite.fr>')
+  })
+  it('retire les guillemets et chevrons qui casseraient l’en-tête', () => {
+    expect(expediteur({ name: 'A "B" <C>', isOrg: false }, { name: 'Org' }, 'a@b.fr')).toBe('"A B C | Org" <a@b.fr>')
+  })
+})
