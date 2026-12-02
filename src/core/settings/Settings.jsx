@@ -619,7 +619,8 @@ function UsersSection({ isSuperadmin }) {
   const [tousProfils, setTousProfils] = useState([])
   // Compte relié à sa fiche formateur : nom et téléphone identiques des deux côtés (migration 0038)
   const [trainers, setTrainers] = useState([])
-  const INVITE_VIDE = { email: '', first_name: '', last_name: '', fonction: '', phone: '', role: 'gestionnaire' }
+  // Aucun rôle par défaut (décision du 28/11) : le profil se choisit à la création
+  const INVITE_VIDE = { email: '', first_name: '', last_name: '', fonction: '', phone: '', role: '' }
   const [invite, setInvite] = useState(INVITE_VIDE)
   const [busy, setBusy] = useState(false)
   const [resetLink, setResetLink] = useState(null)
@@ -668,7 +669,7 @@ function UsersSection({ isSuperadmin }) {
     toast.success('Mis à jour'); load()
   }
   const sendInvite = async () => {
-    if (!invite.email) return
+    if (!invite.email || !invite.role) return
     setBusy(true)
     try {
       const first_name = invite.first_name.trim() || undefined
@@ -768,10 +769,11 @@ function UsersSection({ isSuperadmin }) {
         <Field label="Téléphone"><input className="input" value={invite.phone} onChange={(e) => setInvite({ ...invite, phone: e.target.value })} /></Field>
         <Field label="Rôle">
           <select className="select" value={invite.role} onChange={(e) => setInvite({ ...invite, role: e.target.value })}>
+            <option value="" disabled>Choisir un rôle</option>
             {ROLES.filter(([r]) => r !== 'superadmin' || isSuperadmin).map(([r, l]) => <option key={r} value={r}>{l}</option>)}
           </select>
         </Field>
-        <button type="button" className="btn btn-primary" onClick={sendInvite} disabled={busy || !invite.email}><Mail className="w-4 h-4" />Inviter</button>
+        <button type="button" className="btn btn-primary" onClick={sendInvite} disabled={busy || !invite.email || !invite.role}><Mail className="w-4 h-4" />Inviter</button>
       </div>
       <p className="text-ui-sm text-gray-400">L'invité reçoit un email pour choisir son mot de passe. Les règles d'accès (super administrateur, direction, gestionnaire, formateur, commercial, comptable, lecture) s'appliquent dès sa première connexion.</p>
     </>
