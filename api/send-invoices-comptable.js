@@ -217,7 +217,7 @@ async function handler(req, res) {
     const netTTC = totalTTC - Math.abs(avoirsTTC)
 
     const htmlBody = `
-      <div style="font-family:Arial,sans-serif;max-width:900px;">
+      <div style="font-family:Arial,sans-serif;">
         <h2 style="color:#1a3a4a;margin-bottom:4px;">🧾 Récapitulatif factures clients — ${monthLabel || 'Mois en cours'}</h2>
         <p style="color:#6b7280;font-size:13px;margin-top:0;">
           Envoyé le ${todayStr} • ${facturesOnly.length} facture(s)${avoirs.length > 0 ? ` + ${avoirs.length} avoir(s)` : ''} • ${(attachments || []).length} PDF joint(s)
