@@ -180,7 +180,7 @@ async function handler(req, res) {
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail)) continue
         const piece = mailAttachments.find((m) => m.filename === attachmentPaths.find((a) => a.path === c.path)?.filename)
         if (!piece) { stagiaires.echecs.push(mail); continue }
-        const texte = `Bonjour ${t.first_name || ''},\n\nVous êtes ${mot('inscrit', t.gender)} à la formation « ${titre} »${quand ? ` ${quand}` : ''}${ses?.start_time ? ` à partir de ${String(ses.start_time).slice(0, 5).replace(':', ' h ')}` : ''}${lieu ? `, ${lieu}` : ''}.\n\nVotre convocation est jointe à ce message. Elle contient un QR code et un lien vers votre espace stagiaire : vous pourrez y compléter vos informations, indiquer vos attentes et faire un court test de positionnement avant la formation.\n\nPour toute question, répondez simplement à ce message.`
+        const texte = `Bonjour ${t.first_name || ''},\n\nVous êtes ${mot('inscrit', t.gender)} à la formation « ${titre} »${quand ? ` ${quand}` : ''}${ses?.start_time ? ` à partir de ${String(ses.start_time).slice(0, 5).replace(':', ' h ')}` : ''}${lieu ? `, ${lieu}` : ''}.\n\nVotre convocation est jointe à ce message. Elle contient un QR code et un bouton vers votre espace stagiaire : vous pourrez y compléter vos informations, indiquer vos attentes et faire un court test de positionnement avant la formation.\n\nPour toute question, répondez simplement à ce message.`
         try {
           await sendWithRetry(transporter, {
             from: expediteur(sender, org, emailConfig.email),

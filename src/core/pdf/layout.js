@@ -748,3 +748,18 @@ export function writeRichText(f, text) {
     f.para(b.replace(/\n/g, ' '), { after: 3 })
   })
 }
+
+// Bouton cliquable dans un PDF (02/12, demande de H) : une adresse longue coupée sur deux lignes ne se copie pas
+// d'un geste. Le bouton porte le lien entier ; sur papier, le QR code voisin prend le relais. Renvoie la hauteur.
+export const HAUTEUR_BOUTON_LIEN = 7
+export function dessinerBoutonLien(doc, x, y, libelle, url, couleur, taille = 8.5) {
+  setF(doc, 'bold'); doc.setFontSize(taille)
+  const w = doc.getTextWidth(libelle) + 10
+  const h = HAUTEUR_BOUTON_LIEN
+  doc.setFillColor(...couleur); doc.roundedRect(x, y, w, h, 1.2, 1.2, 'F')
+  doc.setTextColor(255, 255, 255)
+  doc.text(libelle, x + 5, y + h / 2 + taille * 0.13)
+  doc.link(x, y, w, h, { url })
+  setF(doc, 'normal')
+  return h
+}
