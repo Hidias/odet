@@ -652,8 +652,9 @@ export function createFlow(doc, ORG, { ref = null, docLabel = '', code = 'DOC', 
       }
       setF(doc, 'italic'); doc.setFontSize(7); doc.setTextColor(...t.muted)
       doc.text(b.hint || 'Signature', x + 4, by + height - 3)
-      if (b.stamp) drawImageFitted(doc, b.stamp, x + 4, by + 13, Math.min(44, colW / 2), height - 18, 'JPEG')
-      if (b.image) drawImageFitted(doc, b.image, x + colW / 2, by + 13, colW / 2 - 4, height - 18)
+      // Images au-dessus de la mention du bas du cadre, sans la recouvrir (02/12)
+      if (b.stamp) drawImageFitted(doc, b.stamp, x + 4, by + 12, Math.min(44, colW / 2), height - 19, 'JPEG')
+      if (b.image) drawImageFitted(doc, b.image, x + colW / 2, by + 12, colW / 2 - 4, height - 19)
     })
     doc.setTextColor(...t.text)
     f.y = by + height + 5

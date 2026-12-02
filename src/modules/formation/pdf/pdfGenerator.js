@@ -555,8 +555,9 @@ function generateConvention(session, trainees = [], trainer = null, costs = [], 
   sigCol(M, "Pour l'organisme de formation", ORG.dirigeant, ORG.dirigeant_title || mot('dirigeant', ORG.dirigeant_gender, { majuscule: true }))
   sigCol(M + colW + gap, P ? 'Le stagiaire' : 'Pour le bénéficiaire', sigC?.signer_name || signatory.name || client.name || '', sigC ? sigC.signer_role : signatory.role,
     sigC ? `Signé en ligne le ${new Date(sigC.signed_at).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })}, preuve en dernière page` : 'Signature et cachet')
-  if (ORG.stamp_base64) drawImageFitted(doc, ORG.stamp_base64, M + 6, y + 12, 44, 19, 'JPEG')
-  if (ORG.dirigeant_signature_base64) drawImageFitted(doc, ORG.dirigeant_signature_base64, M + 52, y + 13, 34, 17)
+  // Cachet et signature au-dessus de la mention « Signature et cachet » (bas du cadre), sans la recouvrir (02/12)
+  if (ORG.stamp_base64) drawImageFitted(doc, ORG.stamp_base64, M + 6, y + 12, 44, boxH - 19, 'JPEG')
+  if (ORG.dirigeant_signature_base64) drawImageFitted(doc, ORG.dirigeant_signature_base64, M + 52, y + 12, 34, boxH - 19)
   if (sigC?.signature_data) {
     const x2 = M + colW + gap
     drawImageFitted(doc, sigC.signature_data, x2 + 4, y + 12, colW - 8, boxH - 19)
@@ -1071,7 +1072,7 @@ function generateCertificatContent(doc, session, trainee, trainer, { defaultAcqu
   f.ensure(26 + 4)
   f.body(9)
   doc.text(`Fait à ${ORG.lieu_signature || ORG.city || ''}, le ${formatDate(trainee?.document_emis?.issued_on || session?.end_date || new Date())}.`, f.M, f.y + 5)
-  f.signatures([{ label: 'Le dispensateur de formation', name: `${ORG.dirigeant || ''}${ORG.dirigeant_title ? ', ' + ORG.dirigeant_title : ''}`, hint: 'Cachet et signature', stamp: ORG.stamp_base64, image: ORG.dirigeant_signature_base64 }], { height: 26 })
+  f.signatures([{ label: 'Le dispensateur de formation', name: `${ORG.dirigeant || ''}${ORG.dirigeant_title ? ', ' + ORG.dirigeant_title : ''}`, hint: 'Cachet et signature', stamp: ORG.stamp_base64, image: ORG.dirigeant_signature_base64 }], { height: 34 })
   f.finish()
 }
 
@@ -1136,7 +1137,7 @@ function generateFinFormationContent(doc, session, trainee, trainer) {
   f.ensure(26 + 4)
   f.body(9)
   doc.text(`Fait à ${ORG.lieu_signature || ORG.city || ''}, le ${formatDate(trainee?.document_emis?.issued_on || session?.end_date || new Date())}.`, f.M, f.y + 5)
-  f.signatures([{ label: "L'organisme de formation", name: `${ORG.dirigeant || ''}${ORG.dirigeant_title ? ', ' + ORG.dirigeant_title : ''}`, hint: 'Cachet et signature', stamp: ORG.stamp_base64, image: ORG.dirigeant_signature_base64 }], { height: 26 })
+  f.signatures([{ label: "L'organisme de formation", name: `${ORG.dirigeant || ''}${ORG.dirigeant_title ? ', ' + ORG.dirigeant_title : ''}`, hint: 'Cachet et signature', stamp: ORG.stamp_base64, image: ORG.dirigeant_signature_base64 }], { height: 34 })
   f.finish()
 }
 
@@ -2057,8 +2058,8 @@ function generateAttestationContent(doc, session, trainee, trainer) {
   doc.text(`${ORG.dirigeant || ''}${ORG.dirigeant_title ? ', ' + ORG.dirigeant_title : ''}`, M + 4, by + 8.8)
   doc.setFont('helvetica', 'italic'); doc.setFontSize(7); doc.setTextColor(...t.muted)
   doc.text('Signature et cachet', M + 4, by + boxH - 3)
-  if (ORG.stamp_base64) drawImageFitted(doc, ORG.stamp_base64, M + 6, by + 13, 44, 19, 'JPEG')
-  if (ORG.dirigeant_signature_base64) drawImageFitted(doc, ORG.dirigeant_signature_base64, M + 52, by + 14, 30, 17)
+  if (ORG.stamp_base64) drawImageFitted(doc, ORG.stamp_base64, M + 6, by + 12, 44, boxH - 19, 'JPEG')
+  if (ORG.dirigeant_signature_base64) drawImageFitted(doc, ORG.dirigeant_signature_base64, M + 52, by + 12, 30, boxH - 19)
   doc.setTextColor(...t.text)
 
   drawFooter(doc, ORG, CODE)
