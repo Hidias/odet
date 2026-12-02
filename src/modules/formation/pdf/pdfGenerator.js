@@ -55,13 +55,16 @@ const T = () => ORG.theme || buildORG(null).theme
  *
  * @param {object|null} orgSettings - ligne de la table organization_settings
  */
+// Préparation en cours (logo, signature et cachet en base64 lisible par jsPDF) : attendue avant chaque génération,
+// sinon un document produit juste après setOrganization partait sans signature ni cachet (02/12)
+let preparation = null
+const organismePret = async () => { if (preparation) await preparation }
+
 export function setOrganization(orgSettings) {
   if (!orgSettings) return
   ORG = buildORG(orgSettings)
-  // Le logo est stocké en URL : on le précharge en base64 pour jsPDF
-  if (!ORG.logo_base64 && ORG.logo_url) {
-    prepareOrgForPDF(orgSettings).then((o) => { if (o) ORG = buildORG(o) }).catch(() => {})
-  }
+  const p = prepareOrgForPDF(orgSettings).then((o) => { if (o && preparation === p) ORG = buildORG(o) }).catch(() => {})
+  preparation = p
 }
 
 // Textes remis aux stagiaires et aux clients (règlement intérieur, livret d'accueil, annulation des CGV) :
@@ -1393,6 +1396,7 @@ function generateProgramme(session) {
 
 /** Catalogue des formations : page de garde puis un programme par page ; téléchargé (« Catalogue_formations.pdf »). */
 export async function downloadCatalogue(courses) {
+  await organismePret()
   await ensureQualityTexts()
   const doc = buildCataloguePDF(courses, ORG, contexteProgramme)
   doc.save('Catalogue_formations.pdf')
@@ -1534,6 +1538,7 @@ async function enLigneDe(session, options = {}) {
 // EXPORT
 // ============================================================
 export async function downloadDocument(docType, session, options = {}) {
+  await organismePret()
   if (['convention', 'contratParticulier', 'reglement', 'livret', 'programme'].includes(docType)) await ensureQualityTexts()
   if (['convention', 'contratParticulier'].includes(docType)) await chargerRegimeTva()
   const { trainees = [], trainee = null, trainer = null, isBlank = false, questions = [], costs = [], attendanceData = null } = options
@@ -1651,6 +1656,7 @@ export function partagerImages(pdf) {
 
 /** Octets du PDF de tous les stagiaires, ou null (aucun stagiaire, type inconnu) */
 export async function documentsDesStagiaires(docType, session, trainees, options = {}) {
+  await organismePret()
   if (!trainees || trainees.length === 0 || !NOMS_LOT[docType]) return null
   const { trainer = null, questions = [], evaluationsData = {} } = options
   // QR code de la session calculé une seule fois (convocations)
@@ -1673,6 +1679,7 @@ export async function documentsDesStagiaires(docType, session, trainees, options
 const nomDuLot = (docType, session) => `${NOMS_LOT[docType] || 'Documents'}_${session?.reference || 'VIERGE'}_Tous.pdf`
 
 export async function downloadAllDocuments(docType, session, trainees, options = {}) {
+  await organismePret()
   const octets = await documentsDesStagiaires(docType, session, trainees, options)
   if (!octets) return
   const url = URL.createObjectURL(new Blob([octets], { type: 'application/pdf' }))
@@ -1687,6 +1694,7 @@ export async function downloadAllDocuments(docType, session, trainees, options =
 
 // Même chose que downloadDocument mais retourne { base64, filename } au lieu de télécharger
 export async function generatePDF(docType, session, options = {}) {
+  await organismePret()
   if (['convention', 'contratParticulier', 'reglement', 'livret', 'programme'].includes(docType)) await ensureQualityTexts()
   if (['convention', 'contratParticulier'].includes(docType)) await chargerRegimeTva()
   const { trainees = [], trainee = null, trainer = null, isBlank = false, questions = [], costs = [], attendanceData = null } = options
@@ -1737,6 +1745,7 @@ export async function generatePDF(docType, session, options = {}) {
 
 // Même chose que downloadAllDocuments mais retourne { base64, filename } au lieu de télécharger
 export async function generateAllPDF(docType, session, trainees, options = {}) {
+  await organismePret()
   const octets = await documentsDesStagiaires(docType, session, trainees, options)
   if (!octets) return null
   const base64 = enBase64(octets)

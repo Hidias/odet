@@ -225,6 +225,37 @@ async function urlToDataUrl(url) {
   })
 }
 
+// PNG que jsPDF ne sait pas lire (02/12) : image à palette ou à moins de 8 bits par pixel, comme le cachet et la
+// signature de GLD (PNG 2 bits optimisés). jsPDF lève « offset is out of bounds » et l'image disparaît sans bruit.
+// On lit l'en-tête IHDR (profondeur à l'octet 24, type de couleur à l'octet 25).
+export function pngIlisiblePdf(dataUrl) {
+  if (typeof dataUrl !== 'string' || !dataUrl.startsWith('data:image/png;base64,')) return false
+  try {
+    const debut = dataUrl.indexOf(',') + 1
+    const entete = atob(dataUrl.slice(debut, debut + 44))
+    return entete.charCodeAt(24) < 8 || entete.charCodeAt(25) === 3
+  } catch {
+    return false
+  }
+}
+
+/** Réencode en PNG 8 bits (transparence gardée) une image que jsPDF ne lirait pas ; sinon la rend telle quelle */
+export async function imageLisiblePdf(dataUrl) {
+  if (!pngIlisiblePdf(dataUrl) || typeof document === 'undefined') return dataUrl
+  try {
+    const img = new Image()
+    await new Promise((ok, ko) => { img.onload = ok; img.onerror = ko; img.src = dataUrl })
+    const canvas = document.createElement('canvas')
+    canvas.width = img.naturalWidth
+    canvas.height = img.naturalHeight
+    canvas.getContext('2d').drawImage(img, 0, 0)
+    return canvas.toDataURL('image/png')
+  } catch (err) {
+    console.warn('Image non convertie pour les PDF :', err?.message || err)
+    return dataUrl
+  }
+}
+
 /**
  * Précharge en base64 les images nécessaires aux PDF (logo, signature du dirigeant)
  * à partir de leurs URL de stockage. Idempotent ; une image absente n'empêche pas la génération.
@@ -243,6 +274,10 @@ export async function prepareOrgForPDF(organization) {
   }
   if (!out.dirigeant_signature_base64 && out.dirigeant_signature_url) {
     try { out = { ...out, dirigeant_signature_base64: await urlToDataUrl(out.dirigeant_signature_url) } } catch (err) { console.warn('Signature du dirigeant introuvable :', err.message) }
+  }
+  // Logo, signature et cachet lisibles par jsPDF, quel que soit le format du fichier déposé (02/12)
+  for (const cle of ['logo_base64', 'dirigeant_signature_base64', 'stamp_base64']) {
+    if (pngIlisiblePdf(out[cle])) out = { ...out, [cle]: await imageLisiblePdf(out[cle]) }
   }
   return out
 }
