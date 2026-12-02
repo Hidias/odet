@@ -1379,7 +1379,7 @@ Réponds uniquement avec le texte du compte rendu, sans titre ni introduction.`
           <h2 className="text-lg font-bold flex items-center gap-2">
             <span>{icon}</span> {title}
           </h2>
-          <button onClick={onClose} className="p-1 hover:bg-white/20 rounded">
+          <button onClick={() => onClose(false)} className="p-1 hover:bg-white/20 rounded">
             <X className="w-5 h-5" />
           </button>
         </div>
@@ -1805,7 +1805,7 @@ Réponds uniquement avec le texte du compte rendu, sans titre ni introduction.`
               Test à moi
             </button>
             <div className="flex gap-3">
-              <button onClick={onClose} className="px-4 py-2 border border-gray-300 text-gray-700 rounded-ui-sm text-ui hover:bg-gray-100">
+              <button onClick={() => onClose(false)} className="px-4 py-2 border border-gray-300 text-gray-700 rounded-ui-sm text-ui hover:bg-gray-100">
                 Annuler
               </button>
               <button
