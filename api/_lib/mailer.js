@@ -48,6 +48,12 @@ export async function getOrg(supabase) {
   const { data } = await client.from('organization_settings').select('*').limit(1).maybeSingle()
   const o = data || {}
   const city = o.city || ''
+  // Catégories d'actions certifiées, pour la mention obligatoire sous le logo Qualiopi (charte graphique, mars 2023)
+  let apprentissage = false
+  if (o.qualiopi_certified) {
+    const { data: cs } = await client.from('cert_settings').select('has_apprentissage').limit(1).maybeSingle()
+    apprentissage = !!cs?.has_apprentissage
+  }
   const org = {
     ...o,
     name: o.name || '',
@@ -61,6 +67,9 @@ export async function getOrg(supabase) {
     phone: o.phone || '',
     email: o.email || '',
     qualiopi: !!o.qualiopi_certified,
+    qualiopi_categories: o.qualiopi_certified
+      ? ['Actions de formation', apprentissage ? 'Actions de formation par apprentissage' : ''].filter(Boolean)
+      : [],
     brand_nav: o.brand_nav || (o.brand_primary || '#1C2024'),
     brand_highlight: o.brand_highlight || '#D9A62E',
     // En préversion, les liens des emails pointent vers la préversion elle-même, pas vers la production
@@ -344,6 +353,17 @@ export function buildSignatureHTML(sender, org, variant = 'standard') {
   const liens = [s.email ? lien(`mailto:${s.email}`, s.email) : '', o.website ? lien(o.website, o.websiteLabel || o.website) : ''].filter(Boolean).join(' &middot; ')
   const fonction = [s.isOrg ? '' : s.title, s.isOrg ? '' : o.name].filter(Boolean).join(' &middot; ')
   const lignes = [tels, liens, esc(o.siteLine || o.addressLine || '')].filter(Boolean).join('<br>')
+  // Logo Qualiopi officiel (bandeau République française compris) et mention obligatoire des catégories certifiées.
+  // Charte graphique Qualiopi (mars 2023) : logo non modifié, 23 mm de large au minimum (160 px ici), mention lisible.
+  // Sans adresse publique de l'application, l'image ne peut pas s'afficher : on garde la ligne de texte.
+  const categories = Array.isArray(o.qualiopi_categories) && o.qualiopi_categories.length ? o.qualiopi_categories : ['Actions de formation']
+  const qualiopiLogo = o.qualiopi && o.app_url ? `
+      <tr>
+        <td colspan="2" style="padding: 14px 0 0 0;">
+          <img src="${esc(o.app_url)}/branding/qualiopi-processus-certifie.png" alt="Qualiopi, processus certifié, République française" width="160" height="71" style="display: block; width: 160px; height: auto; border: 0;">
+          <p style="margin: 6px 0 0 0; font-size: 11px; line-height: 1.4; color: #222;">La certification qualité a été délivrée au titre de la ${categories.length > 1 ? 'ou des catégories d’actions suivantes' : 'catégorie d’action suivante'} :<br><strong style="color: #E1000F;">${categories.map((c) => esc(c.toUpperCase())).join('<br>')}</strong></p>
+        </td>
+      </tr>` : ''
   return `${chaudBanner}
     <table cellpadding="0" cellspacing="0" style="font-family: Arial, sans-serif; margin-top: 16px; border-collapse: collapse;">
       <tr>
@@ -352,9 +372,9 @@ export function buildSignatureHTML(sender, org, variant = 'standard') {
           <p style="margin: 0; font-size: 16px; font-weight: bold; color: ${nav};">${esc(s.name || o.name || '')}</p>
           ${fonction ? `<p style="margin: 1px 0 6px 0; font-size: 12px; font-weight: bold; color: ${accent};">${fonction}</p>` : '<p style="margin: 0 0 6px 0;"></p>'}
           ${lignes ? `<p style="margin: 0; font-size: 12px; line-height: 1.55; color: #444;">${lignes}</p>` : ''}
-          ${o.qualiopi ? `<p style="margin: 6px 0 0 0; font-size: 10px; font-weight: bold; color: ${nav}; text-transform: uppercase; letter-spacing: 1px;">Organisme de formation certifié Qualiopi</p>` : ''}
+          ${o.qualiopi && !qualiopiLogo ? `<p style="margin: 6px 0 0 0; font-size: 10px; font-weight: bold; color: ${nav}; text-transform: uppercase; letter-spacing: 1px;">Organisme de formation certifié Qualiopi</p>` : ''}
         </td>
-      </tr>
+      </tr>${qualiopiLogo}
     </table>`
 }
 
