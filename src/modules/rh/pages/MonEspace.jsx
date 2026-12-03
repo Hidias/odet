@@ -18,7 +18,8 @@ import { DemandeSheet } from './Absences'
 import { DocumentsFiche, HabilitationsFiche, SanteFiche } from './DocumentsSante'
 import EpiFiche from './EpiFiche'
 import MaSignature from '../../../core/signatures/MaSignature'
-import { societeEnCours } from '../../../core/company/societes'
+import { societeActive } from '../../../core/company/societes'
+import { useAuthStore } from '../../../core/store'
 import { EntretiensFiche } from './EntretiensListes'
 
 const fr = (d) => (d ? new Date(`${String(d).slice(0, 10)}T12:00:00`).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' }) : '')
@@ -27,6 +28,7 @@ const jours = (n) => `${String(n).replace('.', ',')} j`
 
 export default function MonEspace() {
   const navigate = useNavigate()
+  const ctxSocietes = useAuthStore((st) => st.societes)
   const [fiche, setFiche] = useState(undefined)
   const [contrat, setContrat] = useState(null)
   const [types, setTypes] = useState([])
@@ -66,7 +68,7 @@ export default function MonEspace() {
   if (!fiche) {
     // « Ma signature » ne dépend pas de la fiche du personnel (elle est rangée par compte et par société) : elle reste
     // accessible sans fiche, pour que les associés signent dès leur première connexion (bascule du 11/12).
-    const societe = societeEnCours()
+    const societe = societeActive(ctxSocietes)
     return (
       <div className="space-y-3">
         <EmptyState title="Aucune fiche du personnel reliée à votre compte" compact>
