@@ -162,6 +162,7 @@ async function buildQuoteDoc(quote, items, client, contact, options, partial) {
       [avenant ? 'N° d\'avenant' : 'N° de devis', quote.reference],
       ['Date', fmtDate(quote.quote_date)],
       ['Valable jusqu\'au', quote.validity_date ? fmtDate(quote.validity_date) : null],
+      ['N° client', client && client.client_number ? String(client.client_number) : null],
       ['Réf. client', quote.client_reference || null],
     ],
     object: quote.object || null,

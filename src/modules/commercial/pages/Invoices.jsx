@@ -258,7 +258,7 @@ export default function Invoices() {
     const [invR, cliR, courseR, quoteR, relR] = await Promise.all([
       // fetchAll : pagination complète (PostgREST tronque à 1 000 lignes sans erreur)
       fetchAll(() => supabase.from('invoices').select('*, clients!client_id(name,siret,address,postal_code,city), client_contacts!contact_id(name,email,civilite,first_name,last_name)').order('invoice_date', {ascending: false})),
-      fetchAll(() => supabase.from('clients').select('id,name,siret,address,postal_code,city,contact_name,contact_email,status,billing_mode,default_payment_terms,client_type,tva').order('name')),
+      fetchAll(() => supabase.from('clients').select('id,name,client_number,siret,address,postal_code,city,contact_name,contact_email,status,billing_mode,default_payment_terms,client_type,tva').order('name')),
       fetchAll(() => supabase.from('courses').select('id,title,code,price_ht,duration_hours,description').order('title')),
       fetchAll(() => supabase.from('quotes').select('id,reference,client_id,contact_id,object,client_reference,discount_percent,discount_label,tva_applicable,tva_rate,payment_method,payment_terms,session_id,status,total_ht,total_ttc').order('quote_date', {ascending: false})),
       fetchAll(() => supabase.from('invoice_relances').select('invoice_id,relance_number,sent_at,to_email,sent_by').order('sent_at', {ascending: false})),
@@ -807,7 +807,7 @@ export default function Invoices() {
   const handleGroupedInvoice = async () => {
     const toInvoice = groupedSessions.filter(s => !s.subcontract_invoiced)
     if (toInvoice.length === 0) { toast.error('Aucune session à facturer'); return }
-    const { data: clientData } = await supabase.from('clients').select('id,name,siret,address,postal_code,city,contact_name,contact_email,default_payment_terms').eq('id', groupedClientId).single()
+    const { data: clientData } = await supabase.from('clients').select('id,name,client_number,siret,address,postal_code,city,contact_name,contact_email,default_payment_terms').eq('id', groupedClientId).single()
     if (!clientData) { toast.error('Client introuvable'); return }
     const ref = await generateReference('invoice')
     const clientPaymentTerms = clientData.default_payment_terms || 'à 30 jours'

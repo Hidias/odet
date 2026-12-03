@@ -398,11 +398,13 @@ export default function Clients() {
   const estClient = (c) => c.type === 'client'
   const memeGenre = (c) => (clientKind === 'particulier' ? isParticulier(c) : !isParticulier(c))
   const kindClients = clients.filter(c => memeGenre(c) && (typeFiche === 'client' ? estClient(c) : !estClient(c)))
-  const correspond = (c) => !search || `${c.name || ''} ${c.siret || ''} ${c.contact_name || ''} ${c.address || ''} ${c.email || ''} ${c.contact_email || ''}`.toLowerCase().includes(search.toLowerCase())
+  // Numéro client cherché tel quel ou précédé de « N° » (0536)
+  const recherche = /^n[°o]?\s*\d+$/.test(search.trim().toLowerCase()) ? search.trim().toLowerCase().replace(/^n[°o]?\s*/, '') : search.toLowerCase()
+  const correspond = (c) => !search || `${c.client_number || ''} ${c.name || ''} ${c.siret || ''} ${c.contact_name || ''} ${c.address || ''} ${c.email || ''} ${c.contact_email || ''}`.toLowerCase().includes(recherche)
   const autreOnglet = clients.filter(c => memeGenre(c) && (typeFiche === 'client' ? !estClient(c) : estClient(c)) && c.status !== 'archive' && correspond(c)).length
   const filtered = kindClients.filter(c => {
-    const searchFields = `${c.name || ''} ${c.legal_name || ''} ${c.siret || ''} ${c.contact_name || ''} ${c.address || ''} ${c.email || ''} ${c.contact_email || ''}`.toLowerCase()
-    const matchSearch = !search || searchFields.includes(search.toLowerCase())
+    const searchFields = `${c.client_number || ''} ${c.name || ''} ${c.legal_name || ''} ${c.siret || ''} ${c.contact_name || ''} ${c.address || ''} ${c.email || ''} ${c.contact_email || ''}`.toLowerCase()
+    const matchSearch = !search || searchFields.includes(recherche)
     const matchStatus = filterStatus === 'all' ? c.status !== 'archive' : c.status === filterStatus
     const matchCategorie = !filtreCategorie || (filtreCategorie === '_aucune' ? !c.segment : c.segment === filtreCategorie)
     return matchSearch && matchStatus && matchCategorie
@@ -822,7 +824,7 @@ export default function Clients() {
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
             <input 
               type="text" 
-              placeholder="Rechercher par nom, SIRET, ville, email..." 
+              placeholder="Rechercher par nom, n° client, SIRET, ville, email..." 
               className="input pl-10 w-full" 
               value={search} 
               onChange={(e) => setSearch(e.target.value)}
@@ -882,6 +884,7 @@ export default function Clients() {
             { key: 'name', label: 'Entreprise', sortKey: 'name', mobile: 'title', render: (client) => (
               <>
                 <span className="font-medium text-gray-900 text-ui">{client.name}</span>
+                {client.client_number && <span className="text-ui-sm text-gray-500 ml-2 tabular-nums" title="Numéro client">N° {client.client_number}</span>}
                 <BadgeTest tbl="clients" id={client.id} className="ml-2" />
                 {client.siren && <span className="text-ui-sm text-gray-400 ml-2 font-mono">{client.siren}</span>}
                 {(client.legal_name && client.legal_name !== client.name) || client.segment ? (
