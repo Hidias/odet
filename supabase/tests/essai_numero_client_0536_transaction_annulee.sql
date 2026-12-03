@@ -3593,6 +3593,9 @@ begin
       a_co uuid := app.company_default(); a_p uuid; a_cp uuid; a_lundi date; a_req uuid; a_req2 uuid; a_appro uuid;
       a_ok boolean; a_ok2 boolean; a_n numeric; a_m int; a_st text;
     begin
+      -- Circuit à une étape : la règle d'absence propre à la société (étape direction, posée chez GLD après 0535) est
+      -- écartée pour cet essai ; les deux étapes sont essayées par supabase/tests/notifications_absences_0535.sql
+      delete from public.approval_rules where company_id = a_co and scope = 'absence';
       a_lundi := (date_trunc('week', current_date + 14))::date;
       insert into public.hr_people (first_name, last_name, profile_id) values ('Essai', 'Absences', u_lec) on conflict do nothing;
       select id into a_p from public.hr_people where profile_id = u_lec and company_id = a_co limit 1;
@@ -3945,6 +3948,8 @@ begin
       r_co uuid := app.company_default(); r_chef uuid; r_eq uuid; r_cp uuid; r_req uuid; r_appro uuid; r_n int; r_m int;
       r_st text; r_ok boolean := false; r_resp boolean; r_lundi date := (date_trunc('week', current_date + 70))::date;
     begin
+      -- Circuit à une étape (voir l'essai 0294 ci-dessus)
+      delete from public.approval_rules where company_id = r_co and scope = 'absence';
       insert into public.hr_people (company_id, first_name, last_name, profile_id) values (r_co, 'Chef', 'Essai0312', u_for) returning id into r_chef;
       insert into public.hr_people (company_id, first_name, last_name, personal_phone) values (r_co, 'Equipier', 'Essai0312', '0600000000') returning id into r_eq;
       insert into public.hr_employments (company_id, person_id, start_on, manager_person_id) values (r_co, r_eq, current_date - 30, r_chef);
