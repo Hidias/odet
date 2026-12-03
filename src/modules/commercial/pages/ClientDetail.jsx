@@ -477,6 +477,8 @@ export default function ClientDetail() {
     
     const { error } = await enregistrer(supabase.from('clients').update({
       name: editForm.name, siret: editForm.siret, siren: sirenVal,
+      // Raison sociale (retour d'Anthony du 09/11) : pros seulement, en majuscules comme le nom
+      legal_name: editForm.client_type === 'particulier' ? null : ((editForm.legal_name || '').trim().toUpperCase() || null),
       address: editForm.address,
       postal_code: editForm.postal_code, city: editForm.city,
       contact_email: editForm.contact_email, contact_phone: editForm.contact_phone,
@@ -1014,6 +1016,12 @@ export default function ClientDetail() {
                   <input value={editForm.name || ''} onChange={e => setEditForm({ ...editForm, name: e.target.value.toUpperCase() })}
                     className="text-lg sm:text-xl font-bold bg-white border rounded px-2 py-1 w-full sm:w-80" />
                 )}
+                {editing && editForm.client_type !== 'particulier' && (
+                  <input value={editForm.legal_name || ''} aria-label="Raison sociale" placeholder="Raison sociale, si elle diffère du nom"
+                    onChange={e => setEditForm({ ...editForm, legal_name: e.target.value.toUpperCase() })}
+                    className="mt-1 text-ui bg-white border rounded px-2 py-1 w-full sm:w-80" />
+                )}
+                {!editing && client.legal_name && client.legal_name !== client.name && <p className="text-ui-sm sm:text-sm text-gray-600 mt-0.5">Raison sociale : {client.legal_name}</p>}
                 {client.siret && <p className="text-ui-sm sm:text-sm text-gray-500 font-mono mt-0.5">SIRET {client.siret}</p>}
                 {!editing && client.client_type !== 'particulier' && <AnnuaireClient client={client} peutModifier={d.modifier} onChange={loadClient} />}
                 {!editing && client.client_type !== 'particulier' && <div><RepertoireClient client={client} peutModifier={d.modifier} onChange={loadClient} /></div>}
