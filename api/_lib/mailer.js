@@ -238,6 +238,21 @@ async function estSuperAdmin(supabase, userId) {
 }
 
 /**
+ * Boîte d'envoi par défaut d'une personne qui en a plusieurs (sa boîte et des boîtes communes : contact@, factures@...) :
+ * son adresse d'envoi (profiles.sender_email), sinon son adresse de connexion, sinon la plus ancienne enregistrée.
+ * Sans cette règle, un mail écrit par la personne pourrait partir d'une boîte commune.
+ */
+export async function boitePersonnelle(supabase, userId, configs) {
+  if (configs.length === 1) return configs[0]
+  const min = (e) => String(e || '').trim().toLowerCase()
+  const { data: fiche } = await supabase.from('profiles').select('sender_email, email').eq('id', userId).maybeSingle()
+  const voulues = [fiche?.sender_email, fiche?.email].map(min).filter(Boolean)
+  const trouvee = voulues.map((v) => configs.find((c) => min(c.email) === v)).find(Boolean)
+  if (trouvee) return trouvee
+  return [...configs].sort((a, b) => String(a.created_at || '').localeCompare(String(b.created_at || '')))[0]
+}
+
+/**
  * Configuration email active d'un utilisateur + transporteur prêt à l'emploi.
  * @returns {{ transporter, emailConfig, fromEmail, error }}
  */
@@ -248,7 +263,7 @@ export async function getMailer(supabase, userId, options = {}) {
   if (configError || !configs || configs.length === 0) {
     return { transporter: null, emailConfig: null, fromEmail: null, error: "Votre boîte d'envoi n'est pas configurée : menu de votre compte (vos initiales, en haut à droite) › Ma boîte d'envoi." }
   }
-  let emailConfig = configs[0]
+  let emailConfig = await boitePersonnelle(supabase, userId, configs)
   if (options.preferEmail) {
     const preferred = configs.find((c) => c.email === options.preferEmail)
     if (preferred) emailConfig = preferred
