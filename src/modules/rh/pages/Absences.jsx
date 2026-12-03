@@ -10,6 +10,7 @@ import { confirmer, demander } from '../../../ui/Confirm'
 import {
   STATUTS_ABSENCE, CATEGORIES_ABSENCE, joursOuvres, nomComplet, chargerTypesAbsence, chargerMaFiche, chargerDemandes,
   chargerSoldes, demanderAbsence, annulerAbsence, deciderAbsence, enregistrerTypeAbsence, chargerFeries, feriesNonTravailles,
+  avecEtapes, enAttente,
 } from '../lib/rhData'
 
 const fr = (d) => (d ? new Date(`${String(d).slice(0, 10)}T12:00:00`).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' }) : '')
@@ -71,6 +72,7 @@ function Ligne({ r, avecNom, actions }) {
         <div className="font-semibold text-ui">{avecNom ? `${nomComplet(r.hr_people)} · ` : ''}{r.hr_absence_types?.label}</div>
         <div className="text-ui-sm text-gray-600">{periode(r)} · {jours(r.days)}{r.comment ? ` · ${r.comment}` : ''}</div>
         {r.status === 'refusee' && r.refusal_reason && <div className="text-ui-sm text-[rgb(var(--c-danger))]">Motif du refus : {r.refusal_reason}</div>}
+        {r.status === 'demandee' && r.etapes > 1 && <div className="text-ui-sm text-gray-500">Validation {r.etape} sur {r.etapes}{r.etapeLibelle ? ` : ${r.etapeLibelle}` : ''}</div>}
       </div>
       <span className={`badge ${st.badge}`}>{st.label}</span>
       {actions}
@@ -136,7 +138,8 @@ export default function Absences({ peutValider, peutVoirTout, peutConfigurer }) 
         peutValider ? chargerDemandes({ statut: 'demandee' }) : [],
         peutVoirTout ? chargerDemandes() : [],
       ])
-      setMes(m); setSoldes(s); setAValider(v.filter((r) => r.person_id !== fiche?.id)); setToutes(all)
+      const [mesEtapes, vEtapes] = await Promise.all([avecEtapes(m), avecEtapes(v.filter((r) => r.person_id !== fiche?.id))])
+      setMes(mesEtapes); setSoldes(s); setAValider(vEtapes); setToutes(all)
     } catch (e) { toast.error(e.message) }
   }, [peutValider, peutVoirTout])
   useEffect(() => { charger() }, [charger])
@@ -192,12 +195,14 @@ export default function Absences({ peutValider, peutVoirTout, peutConfigurer }) 
           {aValider.length === 0 ? <p className="px-4 pb-4 text-ui-sm muted">Aucune demande en attente.</p> : (
             <ul className="divide-y divide-gray-100">
               {aValider.map((r) => (
-                <Ligne key={r.id} r={r} avecNom actions={r.approval_id && (
+                <Ligne key={r.id} r={r} avecNom actions={r.approval_id && (r.peutDecider === false ? (
+                  <span className="text-ui-sm muted">{enAttente(r)}</span>
+                ) : (
                   <div className="flex gap-2">
                     <button type="button" className="btn btn-success btn-sm" onClick={() => decider(r, 'approved')}><Check className="w-4 h-4" aria-hidden="true" />Valider</button>
                     <button type="button" className="btn btn-secondary btn-sm" onClick={() => decider(r, 'rejected')}><X className="w-4 h-4" aria-hidden="true" />Refuser</button>
                   </div>
-                )} />
+                ))} />
               ))}
             </ul>
           )}

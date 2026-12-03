@@ -742,7 +742,8 @@ export default function Personnel() {
   const peutGerer = can('rh.dossiers.gerer') === true
   const peutSalaires = can('rh.salaires.voir') === true
   const peutConfigurer = can('rh.parametres.gerer') === true
-  const peutValider = can('rh.absences.valider') === true
+  // 0535 : la direction (2e étape) valide aussi, sans le droit de la 1re étape
+  const peutValider = can('rh.absences.valider') === true || can('rh.absences.direction') === true
   const peutVoirTout = can('rh.dossiers.voir') === true
   const peutRestreints = can('rh.documents.restreints') === true
   // Contrats et avenants (0525) : RH, Super administrateur, Direction
