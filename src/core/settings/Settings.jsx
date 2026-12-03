@@ -67,7 +67,7 @@ const ORG_FIELDS = [
   'name', 'legal_name', 'forme_juridique', 'capital_social', 'siret', 'siren', 'naf', 'tva_intra', 'tva_applicable', 'rcs', 'tribunal_competent',
   'nda', 'nda_region', 'qualiopi_certified', 'qualiopi_since', 'qualiopi_organisme', 'activity_kind', 'caces_activity', 'date_creation',
   'address', 'postal_code', 'city', 'phone', 'email', 'website', 'lieu_signature', 'region', 'zone_departements',
-  'dirigeant_name', 'dirigeant_title', 'dirigeant_gender', 'dirigeant_signature_url', 'referent_handicap_email', 'referent_handicap_phone', 'google_review_url',
+  'dirigeant_name', 'dirigeant_title', 'dirigeant_gender', 'dirigeant_signature_url', 'dirigeant_signature_base64', 'referent_handicap_email', 'referent_handicap_phone', 'google_review_url',
   'app_name', 'app_short_name', 'brand_primary', 'brand_accent', 'brand_highlight', 'brand_nav', 'font_pair', 'logo_url', 'logo_on_dark_url', 'logo_base64', 'stamp_base64', 'icon_192_url', 'icon_512_url', 'favicon_url',
   'doc_prefix',
   'bank_name', 'iban', 'bic', 'bank_overdraft', 'email_bcc', 'email_default_sender', 'email_sync_ignored', 'exercice_start_month', 'demo_mode',
@@ -146,7 +146,8 @@ export default function Settings() {
     }
   }
 
-  const onFile = (key, kind, alsoKeys = []) => async (e) => {
+  // clearKeys : champs vidés quand le fichier est accepté (ex. l'ancienne adresse publique de la signature, 0538)
+  const onFile = (key, kind, alsoKeys = [], clearKeys = []) => async (e) => {
     const file = e.target.files?.[0]
     if (!file) return
     try {
@@ -154,6 +155,7 @@ export default function Settings() {
         if (file.size > 500 * 1024) throw new Error('Image trop lourde (500 Ko maximum)')
         const b64 = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(file) })
         set(key, b64)
+        clearKeys.forEach((k) => set(k, ''))
       } else {
         const url = await uploadBrandingFile(file, key)
         set(key, url)
@@ -278,9 +280,10 @@ export default function Settings() {
                 <Field label="Fonction"><input className="input" value={form.dirigeant_title || ''} onChange={(e) => set('dirigeant_title', e.target.value)} placeholder="Gérant" /></Field>
                 <Field label="Signature manuscrite (image)" hint="PNG sur fond transparent de préférence" className="md:col-span-2">
                   <div className="flex items-center gap-4">
-                    {form.dirigeant_signature_url && <img src={form.dirigeant_signature_url} alt="" className="h-14 border rounded-ui-sm bg-white p-1" />}
-                    <label className="btn btn-secondary cursor-pointer"><Upload className="w-4 h-4" />Choisir<input type="file" accept="image/*" className="hidden" onChange={onFile('dirigeant_signature_url', 'storage')} /></label>
-                    {form.dirigeant_signature_url && <button type="button" className="btn btn-ghost" onClick={() => set('dirigeant_signature_url', '')}><Trash2 className="w-4 h-4" />Retirer</button>}
+                    {/* Signature gardée en base comme le tampon (0538), jamais dans l'espace public */}
+                    {(form.dirigeant_signature_base64 || form.dirigeant_signature_url) && <img src={form.dirigeant_signature_base64 || form.dirigeant_signature_url} alt="" className="h-14 border rounded-ui-sm bg-white p-1" />}
+                    <label className="btn btn-secondary cursor-pointer"><Upload className="w-4 h-4" />Choisir<input type="file" accept="image/*" className="hidden" onChange={onFile('dirigeant_signature_base64', 'base64', [], ['dirigeant_signature_url'])} /></label>
+                    {(form.dirigeant_signature_base64 || form.dirigeant_signature_url) && <button type="button" className="btn btn-ghost" onClick={() => { set('dirigeant_signature_base64', ''); set('dirigeant_signature_url', '') }}><Trash2 className="w-4 h-4" />Retirer</button>}
                   </div>
                 </Field>
               </div>
