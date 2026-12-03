@@ -272,7 +272,7 @@ async function syncAccount(emailConfig, cursor, ctx) {
               .select('id')
               .eq('type', 'email_sync')
               .gte('created_at', since)
-              .contains('metadata', { to_email: toEmail })
+              .contains('metadata', { to_email: toEmail, from_email: emailConfig.email })
               .limit(1)
 
             if (!existingNotif?.length) {
@@ -282,6 +282,9 @@ async function syncAccount(emailConfig, cursor, ctx) {
                 message: `${senderName} → ${toEmail} : "${subject.substring(0, 80)}"`,
                 link: `/clients?email_to_link=${encodeURIComponent(toEmail)}&subject=${encodeURIComponent(subject.substring(0, 80))}&from=${encodeURIComponent(emailConfig.email)}&date=${sentDate ? new Date(sentDate).toISOString() : ''}&message_id=${encodeURIComponent(messageId || '')}`,
                 metadata: {
+                  // Visible par le seul titulaire de la boîte : ses mails envoyés ne s'affichent pas chez les autres
+                  audience: 'profils',
+                  profils: emailConfig.user_id ? [emailConfig.user_id] : [],
                   to_email: toEmail,
                   from_email: emailConfig.email,
                   subject: subject,

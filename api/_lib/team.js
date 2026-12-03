@@ -40,10 +40,11 @@ export function leaders(team) {
  * (hors messageries grand public) et adresses à ignorer saisies dans Paramètres (organization_settings.email_sync_ignored).
  */
 export async function loadInternalMatcher(supabase) {
-  const [team, { data: configs }, { data: org }] = await Promise.all([
+  const [team, { data: configs }, { data: org }, { data: personnel }] = await Promise.all([
     loadTeam(supabase),
     supabase.from('user_email_configs').select('email'),
     supabase.from('organization_settings').select('email, email_default_sender, email_bcc, comptable_email, email_sync_ignored').limit(1).maybeSingle(),
+    supabase.from('hr_people').select('work_email, personal_email').is('archived_at', null),
   ])
   const exact = new Set()
   const domains = new Set()
@@ -56,6 +57,10 @@ export async function loadInternalMatcher(supabase) {
   }
   team.forEach((p) => { add(p.email); add(p.sender_email) })
   ;(configs || []).forEach((c) => add(c.email))
+  // Personnel : adresses pro et perso des fiches (jamais signalées comme « email non associé »). Ajoutées après
+  // le calcul des domaines : une adresse perso en gmail.com n'ignore pas tout gmail.com
+  const personnelExact = []
+  ;(personnel || []).forEach((h) => { [h.work_email, h.personal_email].forEach((e) => { const v = String(e || '').trim().toLowerCase(); if (v.includes('@')) personnelExact.push(v) }) })
   ;[org?.email, org?.email_default_sender, org?.email_bcc].forEach(add)
   // Domaine de l'organisme : celui de ses propres adresses, sauf messagerie grand public
   ;[...exact].forEach((e) => {
@@ -63,6 +68,7 @@ export async function loadInternalMatcher(supabase) {
     if (d && !PUBLIC_DOMAINS.has(d)) domains.add(d)
   })
   // Comptable et adresses à ignorer : l'adresse seule (ou « @domaine » saisi tel quel), jamais tout son domaine
+  personnelExact.forEach((v) => exact.add(v))
   add(org?.comptable_email)
   String(org?.email_sync_ignored || '').split(/[\s,;]+/).forEach(add)
   return (email) => {

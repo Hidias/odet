@@ -68,7 +68,7 @@ export const chargerContrats = async (personId) => must(await supabase.from('hr_
 export const chargerEquipes = async () => must(await supabase.from('hr_teams').select('*').order('position').order('name'))
 export const chargerHoraires = async () => must(await supabase.from('hr_schedules').select('*').order('is_default', { ascending: false }).order('name'))
 export const chargerEtablissements = async () => {
-  const { data } = await supabase.from('company_establishments').select('id, name, city').order('name')
+  const { data } = await supabase.from('company_establishments').select('id, name, city, is_head_office').order('name')
   return data || []
 }
 export const chargerPersonnesChoix = async () => must(await supabase.from('v_hr_annuaire').select('id, first_name, last_name, usage_name').order('last_name'))
