@@ -38,6 +38,8 @@ export const LISTS = ['table', 'cards']
 // Mode d'utilisation (par personne) : « simple » = menu limité aux pages du quotidien (le reste reste accessible par
 // les onglets et l'adresse), « complet » = tout. Vide = choix par défaut selon le rôle (voir modeParDefaut).
 export const MODES = ['simple', 'complet']
+// Mode nuit par personne (retour 7ad5da6d, après la bascule du 11/12 puis avancé par H le 03/12)
+export const THEMES = ['jour', 'nuit']
 export function modeParDefaut(role) {
   return role === 'superadmin' ? 'complet' : 'simple'
 }
@@ -61,6 +63,7 @@ export function normalizeUiPrefs(raw) {
     radius: RADII.includes(raw?.radius) ? raw.radius : base.radius,
     lists: LISTS.includes(raw?.lists) ? raw.lists : base.lists,
     mode: MODES.includes(raw?.mode) ? raw.mode : null,
+    theme: THEMES.includes(raw?.theme) ? raw.theme : 'jour',
     // Affichage adapté (décision de H du 19/10, 23h15) : réglage par personne, jamais de motif enregistré
     adapte: normaliserAdapte(raw?.adapte),
   }

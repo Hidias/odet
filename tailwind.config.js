@@ -17,11 +17,21 @@ const scale = (name) => ({
   fg: `rgb(var(--c-${name}-fg) / <alpha-value>)`,
 })
 
+// Gris (mode nuit, retour 7ad5da6d) : fonds, textes et bordures lisent chacun leur jeu de variables, parce qu'en nuit
+// ils ne s'inversent pas pareil (un bouton bg-gray-900 reste sombre sous un texte blanc, un texte text-gray-900 devient
+// clair). Valeurs de jour identiques au gris de Tailwind (index.css).
+const gris = (jeu) => Object.fromEntries([50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950]
+  .map((n) => [n, `rgb(var(--${jeu}-${n}) / <alpha-value>)`]))
+
 export default {
   content: ['./index.html', './src/**/*.{js,ts,jsx,tsx}'],
   theme: {
     extend: {
+      backgroundColor: { gray: gris('fond') },
+      textColor: { gray: gris('texte') },
+      borderColor: { gray: gris('trait') },
       colors: {
+        gray: gris('texte'),
         primary: scale('primary'),
         accent: scale('accent'),
         highlight: scale('highlight'),
