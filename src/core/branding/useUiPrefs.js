@@ -44,9 +44,10 @@ export function useUiPrefs() {
 
   const update = useCallback((patch) => {
     setPrefs((prev) => {
-      // Choisir un préréglage remet tous les réglages fins à ceux du préréglage
+      // Choisir un préréglage remet tous les réglages fins à ceux du préréglage (le fond et l'affichage adapté sont
+      // des choix de la personne : ils restent)
       const base = patch.preset && patch.preset !== prev.preset
-        ? { preset: patch.preset, ...UI_PRESETS[patch.preset], mode: prev.mode }
+        ? { preset: patch.preset, ...UI_PRESETS[patch.preset], mode: prev.mode, theme: prev.theme, adapte: prev.adapte }
         : prev
       const next = normalizeUiPrefs({ ...base, ...patch })
       writeLocal(next)

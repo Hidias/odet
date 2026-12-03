@@ -20,7 +20,7 @@ import { supabase } from '../core/supabase'
 import { chargerNotifications, estLue, marquerLues } from '../core/notificationsLecture'
 import { useBranding, brandLogo, appIcon } from '../core/branding/BrandingProvider'
 import { useUiPrefs } from '../core/branding/useUiPrefs'
-import { UI_PRESETS, DENSITIES, NAVS, RADII, LISTS, modeParDefaut, OPTIONS_ADAPTE } from '../core/branding/presets'
+import { UI_PRESETS, DENSITIES, NAVS, RADII, LISTS, THEMES, modeParDefaut, OPTIONS_ADAPTE } from '../core/branding/presets'
 import { visibleSections, visibleSettingsItems, accesPage, pageTitleFor, sectionIdFor, entreesMenu, ongletsPour, entreePourChemin, creationsVisibles } from '../core/modules/registry'
 import PageRefusee from '../core/rights/PageRefusee'
 import AlertesTelephone from '../core/push/AlertesTelephone'
@@ -200,6 +200,15 @@ export default function Layout() {
   const showBottomNav = bottomItems.length > 0
   const [scanOuvert, setScanOuvert] = useState(false)
   // Technicien : affichage agrandi par défaut (boutons et textes plus grands), tant qu'il n'a pas choisi lui-même
+  // Mode nuit : posé par le cadre de l'application seulement (connexion et portails publics restent de jour), jamais
+  // avec le contraste renforcé (fond blanc et texte noir l'emportent)
+  const nuit = prefs.theme === 'nuit' && !prefs.adapte?.contraste
+  useEffect(() => {
+    const el = document.documentElement
+    if (nuit) el.dataset.theme = 'nuit'
+    else delete el.dataset.theme
+    return () => { delete el.dataset.theme }
+  }, [nuit])
   useEffect(() => {
     if (fieldOnly && !profile?.ui_prefs?.density) document.documentElement.dataset.density = 'large'
   }, [fieldOnly, profile?.ui_prefs?.density])
@@ -487,6 +496,9 @@ export default function Layout() {
         ))}
       </div>
       <div className="border-t border-gray-100 pt-2">
+        {choice({ label: 'Fond', options: THEMES, value: prefs.theme, onChange: (v) => update({ theme: v }),
+          render: (o) => ({ jour: 'Clair', nuit: 'Nuit' })[o] })}
+        {prefs.theme === 'nuit' && prefs.adapte?.contraste && <p className="text-ui-sm text-gray-500 mb-1">Le contraste renforcé garde le fond clair.</p>}
         {choice({ label: 'Densité', options: DENSITIES, value: prefs.density, onChange: (v) => update({ density: v }),
           render: (o) => ({ compact: 'Compacte', normal: 'Normale', large: 'Large' })[o] })}
         {choice({ label: 'Navigation', options: NAVS, value: prefs.nav, onChange: (v) => update({ nav: v }),
