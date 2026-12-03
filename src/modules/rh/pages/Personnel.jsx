@@ -64,7 +64,8 @@ function Annuaire({ peutGerer }) {
 
   const equipes = useMemo(() => [...new Set((liste || []).map((p) => p.team).filter(Boolean))].sort(), [liste])
   const visibles = useMemo(() => (liste || []).filter((p) => {
-    if (statut === 'presents' && !['actif', 'a_venir'].includes(p.statut)) return false
+    // Une personne sans contrat saisi n'est pas partie : elle reste dans « En poste et arrivées » (fiches créées avant les contrats)
+    if (statut === 'presents' && !['actif', 'a_venir', 'sans_contrat'].includes(p.statut)) return false
     if (statut === 'partis' && p.statut !== 'termine') return false
     if (equipe && p.team !== equipe) return false
     if (q && !`${p.first_name} ${p.last_name} ${p.usage_name || ''} ${p.job_title || ''}`.toLowerCase().includes(q.toLowerCase())) return false
