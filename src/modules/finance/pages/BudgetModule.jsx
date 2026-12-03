@@ -1,4 +1,5 @@
 import { money } from '../../../core/utils'
+import { retirerAvecAnnulation } from '../../../ui/retirerAvecAnnulation'
 import { toneStyle } from '../../../ui/StatusBadge'
 import { apiFetch } from '../../../core/api'
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react'
@@ -1527,13 +1528,21 @@ function RelevesTab({ statements, transactions, loadAll, organization }) {
     }
   }
 
+  // Corbeille instantanée (cadre de H du 03/12) : retiré tout de suite, « Remettre » quelques secondes, effacement réel ensuite
   async function deleteStatement(st) {
     if (!await confirmer(`Supprimer le relevé du ${fmtDateFR(st.period_end)} ?`)) return
-    await supabase.storage.from('bank-statements').remove([st.file_path])
-    const { error } = await enregistrer(supabase.from('bank_statements').delete().eq('id', st.id))
-    if (error) { toast.error(error.message); loadAll(); return }
-    toast.success('Relevé supprimé')
-    loadAll()
+    setStatements(prev => prev.filter(x => x.id !== st.id))
+    retirerAvecAnnulation({
+      libelle: `Relevé du ${fmtDateFR(st.period_end)}`,
+      remettre: () => loadAll(),
+      apres: async () => {
+        // Fiche d'abord : si la base refuse, le fichier reste en place
+        const { error } = await enregistrer(supabase.from('bank_statements').delete().eq('id', st.id))
+        if (error) { toast.error(error.message); loadAll(); return }
+        await supabase.storage.from('bank-statements').remove([st.file_path])
+        loadAll()
+      },
+    })
   }
 
   const setD = (k, v) => setDraft(d => ({ ...d, [k]: v }))

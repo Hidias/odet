@@ -2,6 +2,7 @@
 // premier, constat papier prérempli sinon), certificat de cession prérempli, suivi des sinistres sur la fiche.
 
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
+import { retirerAvecAnnulation } from '../../../ui/retirerAvecAnnulation'
 import toast from 'react-hot-toast'
 import { FileText, Upload, Eye, Trash2, ShieldAlert, Phone, Camera, ExternalLink, Copy, FileSignature } from 'lucide-react'
 import { Sheet } from '../../../ui/Sheet'
@@ -162,7 +163,7 @@ export function PapiersSection({ vehicule, kmActuel, conducteur, peutGerer, even
               <span className="text-gray-500">{p.file_name}</span>
               <span className="text-gray-400">{dateFr(p.created_at)}</span>
               <button type="button" className="btn btn-ghost btn-sm ml-auto" onClick={() => ouvrir(p)}><Eye className="w-4 h-4" aria-hidden="true" />Voir</button>
-              {peutGerer && <button type="button" className="btn btn-ghost btn-icon" aria-label={`Supprimer ${PAPIERS[p.kind]}`} onClick={async () => { if (!(await confirmer(`Supprimer ce document (${PAPIERS[p.kind]}) ?`))) return; try { await supprimerPapier(p); charger() } catch (e) { toast.error(e.message) } }}><Trash2 className="w-4 h-4" /></button>}
+              {peutGerer && <button type="button" className="btn btn-ghost btn-icon" aria-label={`Supprimer ${PAPIERS[p.kind]}`} onClick={async () => { if (!(await confirmer(`Supprimer ce document (${PAPIERS[p.kind]}) ?`))) return; setL((prev) => (prev || []).filter((x) => x.id !== p.id)); retirerAvecAnnulation({ libelle: PAPIERS[p.kind], remettre: () => charger(), apres: async () => { try { await supprimerPapier(p) } catch (e) { toast.error(e.message) } charger() } }) }}><Trash2 className="w-4 h-4" /></button>}
             </li>
           ))}
         </ul>

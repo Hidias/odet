@@ -1,6 +1,7 @@
 // Déclaration d'activité : dates (articles R6351-1 et R6351-6), pièces du dossier (R6351-5), mentions.
 
 import { useEffect, useRef, useState } from 'react'
+import { retirerAvecAnnulation } from '../../../ui/retirerAvecAnnulation'
 import toast from 'react-hot-toast'
 import JSZip from 'jszip'
 import { Download, Upload, Trash2, FileText, Loader2 } from 'lucide-react'
@@ -30,6 +31,7 @@ export default function CertNda({ settings, pieces, canWrite, organization, upda
   const [form, setForm] = useState(settings)
   const [nda, setNda] = useState({ nda: organization?.nda || '', nda_region: organization?.nda_region || '' })
   const [busy, setBusy] = useState(null)
+  const [masques, setMasques] = useState(() => new Set()) // pièces retirées en attente d'effacement (corbeille instantanée)
   const fileRefs = useRef({})
 
   useEffect(() => { setForm(settings) }, [settings])
@@ -85,9 +87,18 @@ export default function CertNda({ settings, pieces, canWrite, organization, upda
 
   const delDoc = async (d) => {
     if (!await confirmer(`Retirer « ${d.file_name} » du dossier ?`)) return
-    setBusy(d.id)
-    try { await removeDocument(d); await reloadSettings() } catch (e) { toast.error(e.message) }
-    setBusy(null)
+    // Corbeille instantanée (cadre de H du 03/12) : masquée tout de suite, « Remettre » quelques secondes, retrait réel ensuite
+    const montrer = () => setMasques((m) => { const n = new Set(m); n.delete(d.id); return n })
+    setMasques((m) => new Set(m).add(d.id))
+    retirerAvecAnnulation({
+      libelle: d.file_name,
+      remettre: montrer,
+      apres: async () => {
+        setBusy(d.id)
+        try { await removeDocument(d); await reloadSettings() } catch (e) { toast.error(e.message) }
+        setBusy(null); montrer()
+      },
+    })
   }
 
   const generate = async (kind) => {
@@ -196,7 +207,7 @@ export default function CertNda({ settings, pieces, canWrite, organization, upda
                 <div className={`text-ui-sm ${p.ready ? 'text-[rgb(var(--c-success))]' : 'text-gray-500'}`}>
                   {p.source === 'depose' ? 'Déposée' : p.source === 'session' ? 'Reprise de la session' : p.source === 'genere' ? 'Générée par l\'outil' : p.hint}
                 </div>
-                {p.docs.map((d) => (
+                {p.docs.filter((d) => !masques.has(d.id)).map((d) => (
                   <div key={d.id} className="flex items-center gap-2 text-ui-sm mt-1">
                     <button type="button" className="text-left underline truncate" onClick={() => openDoc(d)}>{d.file_name}</button>
                     {canWrite && <button type="button" className="btn btn-ghost btn-sm btn-icon" aria-label={`Retirer ${d.file_name}`} disabled={busy === d.id} onClick={() => delDoc(d)}><Trash2 className="w-4 h-4" /></button>}

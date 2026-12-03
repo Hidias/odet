@@ -38,7 +38,8 @@ async function orgFor(orgSettings) {
 // HT seul (demande de Hubert du 16/11, réglage Paramètres › Devis) : devis à un professionnel sans total TTC. Jamais pour
 // un particulier : un devis remis à un consommateur porte la somme à payer HT et TTC (DGCCRF, fiche « Devis obligatoire »)
 export function devisHtSeul(textes, client) {
-  return textes?.ht_seul_pros === 'oui' && client?.client_type !== 'particulier'
+  // Client inconnu ou sans type : TTC par défaut (le HT seul n'est jamais déduit, il faut un professionnel identifié)
+  return textes?.ht_seul_pros === 'oui' && !!client && !!client.client_type && client.client_type !== 'particulier'
 }
 
 function totalsFor(quote, items, regime, htSeul = false) {

@@ -31,5 +31,7 @@ describe('retours devis de novembre', () => {
     expect(devisHtSeul({ ht_seul_pros: 'oui' }, { client_type: 'particulier' })).toBe(false)
     expect(devisHtSeul({ ht_seul_pros: '' }, { client_type: 'entreprise' })).toBe(false)
     expect(devisHtSeul({}, null)).toBe(false)
+    expect(devisHtSeul({ ht_seul_pros: 'oui' }, null)).toBe(false)
+    expect(devisHtSeul({ ht_seul_pros: 'oui' }, { name: 'X' })).toBe(false)
   })
 })

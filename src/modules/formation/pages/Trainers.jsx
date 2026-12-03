@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { retirerAvecAnnulation } from '../../../ui/retirerAvecAnnulation'
 import { CHOIX_CIVILITE_GENRE, pluriel } from '../../../core/genre'
 import { PageHeader } from '../../../ui/PageHeader'
 import { useDataStore, useAuthStore } from '../../../core/store'
@@ -321,13 +322,23 @@ export default function Trainers() {
     }
   }
   
+  // Corbeille instantanée (cadre de H du 03/12) : retiré tout de suite, « Remettre » quelques secondes, effacement réel ensuite
   const handleDeleteCertificate = async () => {
     if (!confirmDeleteCert) return
-    if (confirmDeleteCert.file_path) await supabase.storage.from('documents').remove([confirmDeleteCert.file_path])
-    const { error } = await deleteTrainerCertificate(confirmDeleteCert.id)
-    if (error) toast.error('Erreur')
-    else { toast.success('Certificat supprimé'); setCertificates(certificates.filter(c => c.id !== confirmDeleteCert.id)) }
+    const cert = confirmDeleteCert
+    const index = certificates.findIndex(c => c.id === cert.id)
+    setCertificates(prev => prev.filter(c => c.id !== cert.id))
     setConfirmDeleteCert(null)
+    const remettre = () => setCertificates(prev => (prev.some(c => c.id === cert.id) ? prev : [...prev.slice(0, Math.max(0, index)), cert, ...prev.slice(Math.max(0, index))]))
+    retirerAvecAnnulation({
+      libelle: cert.name || cert.title || cert.file_name || 'Certificat',
+      remettre,
+      apres: async () => {
+        const { error } = await deleteTrainerCertificate(cert.id)
+        if (error) { toast.error('Le certificat n\'a pas pu être supprimé : il est remis.'); remettre(); return }
+        if (cert.file_path) await supabase.storage.from('documents').remove([cert.file_path])
+      },
+    })
   }
   
   const viewCertificateFile = async (cert) => {

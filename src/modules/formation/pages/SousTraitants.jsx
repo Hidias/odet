@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { retirerAvecAnnulation } from '../../../ui/retirerAvecAnnulation'
 import { Link } from 'react-router-dom'
 import toast from 'react-hot-toast'
 import { Briefcase, FileDown, FileText, Loader2, Plus, Trash2, Upload } from 'lucide-react'
@@ -255,13 +256,21 @@ function Justificatifs({ prestataire, peutGerer, onChange }) {
     load(); onChange()
   }
 
+  // Corbeille instantanée (cadre de H du 03/12) : retiré tout de suite, « Remettre » quelques secondes, effacement réel ensuite
   const supprimer = async (d) => {
     if (!(await confirmer(`Supprimer ce justificatif (${d.label || 'document'}) ?`))) return
-    if (d.file_path) await supabase.storage.from('prestataires').remove([d.file_path])
-    const { error } = await supabase.from('subcontractor_documents').delete().eq('id', d.id)
-    if (error) return toast.error(error.message)
-    toast.success('Justificatif supprimé')
-    load(); onChange()
+    setDocs((prev) => prev.filter((x) => x.id !== d.id))
+    retirerAvecAnnulation({
+      libelle: d.label || d.file_name || 'Justificatif',
+      remettre: () => load(),
+      apres: async () => {
+        // Fiche d'abord : si la base refuse, le fichier reste en place
+        const { error } = await supabase.from('subcontractor_documents').delete().eq('id', d.id)
+        if (error) { toast.error(error.message); load(); return }
+        if (d.file_path) await supabase.storage.from('prestataires').remove([d.file_path])
+        load(); onChange()
+      },
+    })
   }
 
   if (types === null) return <Spinner />
