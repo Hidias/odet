@@ -1327,7 +1327,7 @@ function fileToBase64(file) {
 // Prépare un fichier pour l'analyse IA.
 // Les requêtes passent désormais par notre serveur (/api/ai-proxy), limité à ~4,5 Mo.
 // On ne touche pas aux fichiers normaux : seuls les PHOTOS volumineuses (> 3,5 Mo)
-// sont redimensionnées/compressées - Anthropic redimensionne de toute façon les
+// sont redimensionnées/compressées - le service d'IA redimensionne de toute façon les
 // images au-delà de ~1568px, donc aucune perte de qualité utile pour la lecture.
 function prepareFileForAI(file) {
   const type = file.type || 'image/jpeg'

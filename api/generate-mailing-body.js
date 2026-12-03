@@ -2,7 +2,7 @@ import { requireRight, SALES } from './_lib/auth.js'
 import { withErrorLog } from './_lib/errors.js'
 // api/generate-mailing-body.js
 // ─────────────────────────────────────────────────────────────────────────────
-// Génère le corps HTML d'un email de prospection via Claude (Haiku)
+// Génère le corps HTML d'un email de prospection via le service d'IA
 // Appelé depuis Mailing.jsx — l'user décrit ce qu'il veut, l'IA génère le HTML
 //
 // RÈGLES STRICTES :
@@ -61,7 +61,7 @@ RÈGLES ABSOLUES :
 
     if (!response.ok) {
       const errData = await response.json().catch(() => ({}))
-      throw new Error(errData.error?.message || `Anthropic HTTP ${response.status}`)
+      throw new Error(errData.error?.message || `Service d'IA HTTP ${response.status}`)
     }
 
     const data = await response.json()

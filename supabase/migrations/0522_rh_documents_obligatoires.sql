@@ -1,5 +1,5 @@
 -- 0522 : documents obligatoires du personnel, un seul lot (choix de H du 18/11) : travail isolé, accueil sécurité,
--- affichages obligatoires. Conception : claude/odet-rh-documents-obligatoires-conception-2026-11-18.md.
+-- affichages obligatoires. Conception : odet-rh-documents-obligatoires-conception-2026-11-18.md.
 -- Choix de H (18/11, 7 h 24) : travail isolé sur le poste ; accueil sécurité signé à l'écran ; un seul panneau
 -- d'affichage (site de Plomelin).
 -- Sources (lues le 18/11/2026) :

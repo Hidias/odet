@@ -132,7 +132,7 @@ export default function CompteRenduModal({ rdv, client, analysisData: analysisDa
         } : null
       }
 
-      // Appeler l'API backend (pas directement Claude)
+      // Appeler l'API backend (jamais directement le service d'IA)
       const response = await apiFetch('/api/generate-compte-rendu', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },

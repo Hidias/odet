@@ -1,5 +1,5 @@
 // Composants communs de l'interface (système de design). Liste et usage : page « Système de design »
-// (route /design-systeme) et claude/odet-design-systeme.md dans le projet.
+// (route /design-systeme) et odet-design-systeme.md dans le projet.
 export { Button } from './Button'
 export { Field, Input, Select, Textarea } from './Field'
 export { Card, CardHeader, CardBody } from './Card'

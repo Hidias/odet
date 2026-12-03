@@ -116,7 +116,7 @@ IMPORTANT :
 
     if (!response.ok) {
       const error = await response.json()
-      throw new Error(error.error?.message || 'Erreur API Claude')
+      throw new Error(error.error?.message || 'Erreur du service d\'IA')
     }
 
     const data = await response.json()

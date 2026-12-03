@@ -363,7 +363,7 @@ Réponds UNIQUEMENT avec ce JSON :
     }
 
     // ═══════════════════════════════════════════════════════════
-    // APPEL ANTHROPIC API
+    // APPEL DU SERVICE D'IA
     // ═══════════════════════════════════════════════════════════
     const response = await fetch('https://api.anthropic.com/v1/messages', {
       method: 'POST',
@@ -382,7 +382,7 @@ Réponds UNIQUEMENT avec ce JSON :
 
     if (!response.ok) {
       const err = await response.text()
-      console.error('Anthropic API error:', err)
+      console.error('Erreur service IA:', err)
       return res.status(500).json({ error: 'Erreur API IA : ' + response.status })
     }
 

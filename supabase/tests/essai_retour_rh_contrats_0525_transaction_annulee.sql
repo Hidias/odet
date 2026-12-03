@@ -53,7 +53,7 @@ create temp table etat_essai_avant as select * from etat_essai;
 -- ===== supabase/migrations/0525_rh_contrats.sql =====
 -- 0525 : contrats de travail et avenants (CDI, CDD, avenant) générés en PDF depuis la fiche du personnel.
 -- Renumérotée 0525 le 18/11 (0523 et 0524 pris par les comptes extérieurs, #374) ; le plan garde son nom d'origine.
--- Conception validée par H : claude/odet-rh-contrats-conception-2026-11-18.md ; plan : claude/odet-rh-contrats-plan-0523.md.
+-- Conception validée par H : odet-rh-contrats-conception-2026-11-18.md ; plan : odet-rh-contrats-plan-0523.md.
 -- Choix de H (18/11) : signature papier scannée d'abord ; aucun modèle existant, la base proposée attend l'avocat ;
 -- convention collective : Métallurgie, IDCC 3248 (saisie par la société, rien n'est posé ici).
 -- Sources (lues le 18/11/2026) :

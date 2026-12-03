@@ -1,6 +1,6 @@
 # Socle multi-sociétés (chantier C1a)
 
-Migrations 0270 à 0273. Spec : `odet-multi-entreprise-spec.md` v2 (projet Claude), § 11.
+Migrations 0270 à 0273. Spec : `odet-multi-entreprise-spec.md` v2 (projet), § 11.
 
 ## Ce que le socle apporte
 

@@ -49,7 +49,7 @@ function etat(e) {
   return { label: 'À traiter', cls: 'badge-warning', stripe: 'var(--c-warning)' }
 }
 
-function texteClaude(e) {
+function texteSupport(e) {
   return [
     `Erreur odet (${SOURCES[e.source] || e.source}), ${e.occurrences} occurrence(s), ${(e.people || []).length} personne(s)`,
     `Message : ${e.message}`,
@@ -65,7 +65,7 @@ function texteClaude(e) {
 function Detail({ e, onClose, onStatus, busy }) {
   const st = etat(e)
   const copier = async () => {
-    try { await navigator.clipboard.writeText(texteClaude(e)); toast.success('Copié') } catch { toast.error('Copie impossible') }
+    try { await navigator.clipboard.writeText(texteSupport(e)); toast.success('Copié') } catch { toast.error('Copie impossible') }
   }
   return (
     <div className="fixed inset-0 z-40 overflow-auto p-4 bg-gray-50 md:static md:z-auto md:overflow-visible md:p-0 md:bg-transparent">
@@ -83,7 +83,7 @@ function Detail({ e, onClose, onStatus, busy }) {
             ? <button type="button" disabled={busy} onClick={() => onStatus(e, 'resolved')} className="btn btn-primary btn-sm"><CheckCircle className="w-4 h-4" /> Marquer comme traitée</button>
             : <button type="button" disabled={busy} onClick={() => onStatus(e, 'open')} className="btn btn-secondary btn-sm"><RotateCcw className="w-4 h-4" /> Rouvrir</button>}
           {e.status !== 'ignored' && <button type="button" disabled={busy} onClick={() => onStatus(e, 'ignored')} className="btn btn-secondary btn-sm"><EyeOff className="w-4 h-4" /> Ignorer</button>}
-          <button type="button" onClick={copier} className="btn btn-secondary btn-sm"><Copy className="w-4 h-4" /> Copier pour Claude</button>
+          <button type="button" onClick={copier} className="btn btn-secondary btn-sm"><Copy className="w-4 h-4" /> Copier pour le support</button>
         </div>
         <dl className="grid grid-cols-2 lg:grid-cols-4 gap-3 text-ui">
           <div className="min-w-0"><dt className="text-ui-sm muted">Page</dt><dd className="font-medium break-words">{e.page || '-'}</dd></div>

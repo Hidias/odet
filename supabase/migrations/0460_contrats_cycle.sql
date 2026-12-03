@@ -1,5 +1,5 @@
 -- 0460 : contrats de maintenance, du devis signé au contrat signé (lot 1, décisions de H du 27/10/2026,
--- claude/odet-decisions-2026-10-27-contrats.md § 1). Étend itv_contracts sans rien refaire.
+-- odet-decisions-2026-10-27-contrats.md § 1). Étend itv_contracts sans rien refaire.
 --   1. Conditions du contrat portées par le devis (quotes.contrat) : durée 1, 3 ou 5 ans, reconduction tacite ou non,
 --      période de reconduction, préavis, périodicité de facturation, mois de visite. Une seule saisie : le contrat
 --      les reprend du devis signé.

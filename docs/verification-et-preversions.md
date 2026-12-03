@@ -46,7 +46,7 @@ Les références de session sont générées en base par un déclencheur : elles
 
 ## 5. Suivi des erreurs
 
-Console › **Erreurs** (super administrateur) : erreurs regroupées par empreinte, filtres, détail, « Marquer comme traitée », « Ignorer », « Copier pour Claude ». Notification « Nouvelle erreur » au seul super administrateur. Purge automatique après 90 jours. Aucun service externe, aucun coût.
+Console › **Erreurs** (super administrateur) : erreurs regroupées par empreinte, filtres, détail, « Marquer comme traitée », « Ignorer », « Copier pour le support ». Notification « Nouvelle erreur » au seul super administrateur. Purge automatique après 90 jours. Aucun service externe, aucun coût.
 
 Migration `0070_suivi_erreurs.sql`. Tant qu'elle n'est pas appliquée, l'application fonctionne normalement ; les erreurs ne sont simplement pas enregistrées.
 

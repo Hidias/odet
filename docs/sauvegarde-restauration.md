@@ -77,7 +77,7 @@ La restauration se fait **toujours dans un projet Supabase neuf**. Le script ref
 Pour récupérer quelques lignes (une session supprimée, un client écrasé) sans toucher la production :
 
 1. Faire les étapes 1 à 3 du point 5 dans un **projet temporaire** (offre gratuite : 2 projets actifs au maximum, mettre en pause un autre projet si besoin).
-2. Dans le SQL Editor du projet temporaire, retrouver les lignes voulues et les copier dans la production (ou demander à Claude de préparer le script de recopie).
+2. Dans le SQL Editor du projet temporaire, retrouver les lignes voulues et les copier dans la production (ou faire préparer le script de recopie par le support).
 3. Supprimer le projet temporaire et les secrets `RESTORE_*`.
 
 ## 7. Tests réalisés (12/10/2026)

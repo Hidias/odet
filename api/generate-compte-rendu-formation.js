@@ -1,7 +1,7 @@
 import { requireRight, MANAGERS } from './_lib/auth.js'
 import { withErrorLog } from './_lib/errors.js'
 // api/generate-compte-rendu-formation.js
-// Proxy vers l'API Anthropic pour générer le compte rendu post-formation
+// Proxy vers l'API du service d'IA pour générer le compte rendu post-formation
 // Évite le CORS en appelant depuis le serveur
 
 async function handler(req, res) {
@@ -37,7 +37,7 @@ async function handler(req, res) {
     const data = await response.json()
 
     if (!response.ok) {
-      console.error('Erreur API Anthropic:', data)
+      console.error('Erreur service IA:', data)
       return res.status(500).json({ error: 'Erreur lors de la génération IA', details: data.error?.message || '' })
     }
 

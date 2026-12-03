@@ -2,10 +2,10 @@ import { requireRight, SALES } from './_lib/auth.js'
 import { withErrorLog } from './_lib/errors.js'
 /**
  * ============================================================================
- * API - AUTO-ENRICHISSEMENT PROSPECT v3 (Anthropic + Web Search)
+ * API - AUTO-ENRICHISSEMENT PROSPECT v3 (IA + recherche web)
  * ============================================================================
  * 
- * Utilise Claude Haiku + web_search pour trouver téléphone, site web, email.
+ * Utilise le service d'IA + web_search pour trouver téléphone, site web, email.
  * Coût : ~0.005€ par recherche — ~1€/jour pour 200 prospects
  * 
  * Requiert : ANTHROPIC_API_KEY dans les variables d'environnement Vercel
@@ -76,7 +76,7 @@ async function handler(req, res) {
     
     if (!response.ok) {
       const err = await response.text()
-      console.error('Anthropic error:', response.status, err)
+      console.error('Erreur service IA:', response.status, err)
       return res.status(200).json({
         success: false, error: true,
         message: `Erreur API (${response.status})`,
@@ -92,7 +92,7 @@ async function handler(req, res) {
       .map(b => b.text)
       .join('\n')
     
-    console.log('Claude raw:', text.substring(0, 300))
+    console.log('IA brut:', text.substring(0, 300))
     
     const result = parseResponse(text)
     

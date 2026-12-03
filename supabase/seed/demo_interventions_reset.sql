@@ -1,5 +1,5 @@
 -- Remise à zéro des visites de démonstration du vendredi 16 octobre 2026 (après les répétitions).
--- À coller dans l'éditeur SQL de Supabase (contient des suppressions : l'outil de Claude ne l'exécute pas).
+-- À coller dans l'éditeur SQL de Supabase (contient des suppressions : l'outil de développement ne l'exécute pas).
 -- Touche seulement les visites du 16/10 des clients fictifs : contrôles, pièces, photos, signature, facture et
 -- devis préparés pendant la répétition ; échéances des appareils recalculées depuis la dernière visite terminée ;
 -- appareils ajoutés pendant la répétition retirés. Ordre de passage d'origine remis.

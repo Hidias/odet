@@ -2,7 +2,7 @@ import { requireRight, SALES } from './_lib/auth.js'
 import { loadOrgProfile, orgIdentityBlock } from './_lib/orgProfile.js'
 import { withErrorLog } from './_lib/errors.js'
 // api/generate-relance-email.js
-// Génère un email de relance de devis personnalisé via Claude
+// Génère un email de relance de devis personnalisé via le service d'IA
 // Prend en compte : contexte client, âge du devis, historique de relances, formations concernées
 
 async function handler(req, res) {
@@ -132,15 +132,15 @@ FORMAT DE RÉPONSE — JSON strict, sans backticks ni markdown :
 
     if (!response.ok) {
       const errText = await response.text()
-      console.error('Anthropic API error:', errText)
-      return res.status(500).json({ error: 'Erreur API Anthropic', details: errText })
+      console.error('Erreur service IA:', errText)
+      return res.status(500).json({ error: 'Erreur du service d\'IA', details: errText })
     }
 
     const data = await response.json()
     const textContent = data.content?.[0]?.text || ''
 
     try {
-      // Nettoyer le JSON (parfois Claude ajoute des backticks)
+      // Nettoyer le JSON (parfois l'IA ajoute des backticks)
       const cleaned = textContent.replace(/```json\s*/g, '').replace(/```\s*/g, '').trim()
       const parsed = JSON.parse(cleaned)
       return res.status(200).json({

@@ -3,7 +3,7 @@ import { nomContact } from '../src/core/genre.js'
 import { loadOrgProfile, orgIdentityBlock, senderFromProfile } from './_lib/orgProfile.js'
 import { withErrorLog } from './_lib/errors.js'
 // api/generate-quote-email.js
-// Génère le texte email d'envoi de devis via l'API Anthropic (Claude)
+// Génère le texte email d'envoi de devis via le service d'IA
 
 async function handler(req, res) {
   const ctx = await requireRight(req, res, 'commercial.devis.modifier', SALES, SALES)
@@ -89,8 +89,8 @@ Reponds UNIQUEMENT au format JSON suivant, sans backticks ni markdown :
 
     if (!response.ok) {
       const errText = await response.text()
-      console.error('Anthropic API error:', errText)
-      return res.status(500).json({ error: 'Erreur API Anthropic', details: errText })
+      console.error('Erreur service IA:', errText)
+      return res.status(500).json({ error: 'Erreur du service d\'IA', details: errText })
     }
 
     const data = await response.json()
