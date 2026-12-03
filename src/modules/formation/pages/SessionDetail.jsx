@@ -3,7 +3,7 @@ import { PageHeader } from '../../../ui/PageHeader'
 import { fichierDeLInstance } from '../../../core/fichiersInstance'
 import { StatusBadge } from '../../../ui/StatusBadge'
 import { orgName } from '../../../core/org/currentOrg'
-import { Fragment, useEffect, useState } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import { useParams, Link, useNavigate } from 'react-router-dom'
 import { useDataStore, useAuthStore } from '../../../core/store'
 import { downloadDocument, downloadAllDocuments, generatePDF, generateAllPDF, setOrganization } from '../pdf/pdfGenerator'
@@ -30,6 +30,7 @@ import { buildStorageFileName, ouvrirFichier, readableUrl } from '../../../core/
 import SessionDocumentAccess from '../components/SessionDocumentAccess'
 import SSTCertificationTab from '../../prevention/components/SSTCertificationTab'
 import { estFormationSST } from '../lib/sst'
+import { homonymes } from '../lib/homonymes'
 import AvisFormationTab from '../components/AvisFormationTab'
 import RegularisationEmargements from '../components/RegularisationEmargements'
 import SignatureEnLigne from '../components/SignatureEnLigne'
@@ -364,6 +365,9 @@ export default function SessionDetail() {
   
   // Modal création nouveau stagiaire
   const [showNewTraineeModal, setShowNewTraineeModal] = useState(false)
+  // Verrou de création : un seul enregistrement à la fois, même si on clique plusieurs fois
+  const creationStagiaireRef = useRef(false)
+  const [creationStagiaire, setCreationStagiaire] = useState(false)
   const [newTraineeForm, setNewTraineeForm] = useState({
     first_name: '', last_name: '', email: '', phone: '', client_id: '', gender: ''
   })
@@ -3128,46 +3132,96 @@ ${trainer ? `${trainer.first_name} ${trainer.last_name}` : orgName()}`
   
   // Créer un nouveau stagiaire depuis la session
   const handleCreateNewTrainee = async () => {
-    if (!newTraineeForm.first_name || !newTraineeForm.last_name) {
+    if (creationStagiaireRef.current) return
+    if (!newTraineeForm.first_name?.trim() || !newTraineeForm.last_name?.trim()) {
       toast.error('Nom et prénom obligatoires')
       return
     }
-    const alerteNouveau = alerteConventionSignee(session, 'ajout')
-    if (alerteNouveau && !await confirmer(alerteNouveau)) return
-    
-    // Créer le stagiaire
-    const { data: newTrainee, error } = await supabase
-      .from('trainees')
-      .insert({
-        first_name: newTraineeForm.first_name,
-        last_name: newTraineeForm.last_name,
-        email: newTraineeForm.email || null,
-        phone: newTraineeForm.phone || null,
-        client_id: newTraineeForm.client_id || session?.client_id || null,
-        gender: newTraineeForm.gender || null
-      })
-      .select()
-      .single()
-    
-    if (error) {
-      console.error('Error creating trainee:', error)
-      toast.error('Erreur lors de la création du stagiaire')
-      return
+    creationStagiaireRef.current = true
+    setCreationStagiaire(true)
+    try {
+      const alerteNouveau = alerteConventionSignee(session, 'ajout')
+      if (alerteNouveau && !await confirmer(alerteNouveau)) return
+
+      const prenom = newTraineeForm.first_name.trim()
+      const nom = newTraineeForm.last_name.trim()
+      const clientId = newTraineeForm.client_id || session?.client_id || null
+
+      // Doublon : même prénom et même nom déjà connus chez cette entreprise (vérifié en base, pas dans la liste en mémoire)
+      let requete = supabase.from('trainees').select('id, first_name, last_name, email, client_id')
+      requete = clientId ? requete.eq('client_id', clientId) : requete.is('client_id', null)
+      const { data: fichesClient, error: errFiches } = await requete.limit(5000)
+      if (errFiches) {
+        toast.error('Vérification des doublons impossible, réessayez')
+        return
+      }
+      const existants = homonymes(fichesClient, prenom, nom)
+      if (existants.length) {
+        const inscrits = new Set((session?.session_trainees || []).map((st) => st.trainee_id))
+        const dejaInscrit = existants.find((f) => inscrits.has(f.id))
+        if (dejaInscrit) {
+          toast.error(`${dejaInscrit.first_name} ${dejaInscrit.last_name} est déjà inscrit à cette session`)
+          return
+        }
+        const fiche = existants[0]
+        const inscrire = await confirmer({
+          title: 'Stagiaire déjà enregistré',
+          message: `${fiche.first_name} ${fiche.last_name} existe déjà chez cette entreprise${fiche.email ? ` (${fiche.email})` : ''}.\nInscrire cette fiche à la session, sans en créer une nouvelle ?\n\nS'il s'agit d'un vrai homonyme, créez-le depuis la page Stagiaires.`,
+          confirmLabel: 'Inscrire la fiche existante',
+          cancelLabel: 'Annuler',
+        })
+        if (!inscrire) return
+        const { error: errExistant } = await addTraineeToSession(session.id, fiche.id)
+        if (errExistant) {
+          toast.error(errExistant.code === '23514' ? errExistant.message : 'Erreur lors de l\'ajout')
+          return
+        }
+        const suiteExistant = await rattacherAuGroupe(fiche.id, fiche.client_id)
+        const { data: majSession } = await getSession(id)
+        if (majSession) setSession(majSession)
+        setNewTraineeForm({ first_name: '', last_name: '', email: '', phone: '', client_id: '', gender: '' })
+        setShowNewTraineeModal(false)
+        toast.success(`${fiche.first_name} ${fiche.last_name} ajouté${suiteExistant}`, { duration: suiteExistant.length > 60 ? 8000 : 4000 })
+        return
+      }
+
+      // Créer le stagiaire
+      const { data: newTrainee, error } = await supabase
+        .from('trainees')
+        .insert({
+          first_name: prenom,
+          last_name: nom,
+          email: newTraineeForm.email || null,
+          phone: newTraineeForm.phone || null,
+          client_id: clientId,
+          gender: newTraineeForm.gender || null
+        })
+        .select()
+        .single()
+
+      if (error) {
+        console.error('Error creating trainee:', error)
+        toast.error('Erreur lors de la création du stagiaire')
+        return
+      }
+
+      // Ajouter le stagiaire à la session (effectif imposé, 0479 : la fiche stagiaire reste créée, l'ajout est refusé)
+      const { error: errAjout } = await addTraineeToSession(session.id, newTrainee.id)
+      if (errAjout) toast.error(errAjout.code === '23514' ? errAjout.message : 'Stagiaire créé, mais pas ajouté à la session')
+      const suite = errAjout ? '' : await rattacherAuGroupe(newTrainee.id, newTrainee.client_id)
+
+      // Recharger la session
+      const { data } = await getSession(id)
+      if (data) setSession(data)
+
+      // Réinitialiser le formulaire
+      setNewTraineeForm({ first_name: '', last_name: '', email: '', phone: '', client_id: '', gender: '' })
+      setShowNewTraineeModal(false)
+      if (!errAjout) toast.success(`${newTrainee.first_name} ${newTrainee.last_name} créé et ajouté${suite.startsWith(' au groupe') ? suite : ` à la session${suite}`}`, { duration: suite.length > 60 ? 8000 : 4000 })
+    } finally {
+      creationStagiaireRef.current = false
+      setCreationStagiaire(false)
     }
-    
-    // Ajouter le stagiaire à la session (effectif imposé, 0479 : la fiche stagiaire reste créée, l'ajout est refusé)
-    const { error: errAjout } = await addTraineeToSession(session.id, newTrainee.id)
-    if (errAjout) toast.error(errAjout.code === '23514' ? errAjout.message : 'Stagiaire créé, mais pas ajouté à la session')
-    const suite = errAjout ? '' : await rattacherAuGroupe(newTrainee.id, newTrainee.client_id)
-    
-    // Recharger la session
-    const { data } = await getSession(id)
-    if (data) setSession(data)
-    
-    // Réinitialiser le formulaire
-    setNewTraineeForm({ first_name: '', last_name: '', email: '', phone: '', client_id: '', gender: '' })
-    setShowNewTraineeModal(false)
-    if (!errAjout) toast.success(`${newTrainee.first_name} ${newTrainee.last_name} créé et ajouté${suite.startsWith(' au groupe') ? suite : ` à la session${suite}`}`, { duration: suite.length > 60 ? 8000 : 4000 })
   }
   
   const copyAttendanceLink = () => {
@@ -6265,9 +6319,9 @@ ${trainer ? `${trainer.first_name} ${trainer.last_name}` : orgName()}`
             </div>
             <div className="flex justify-end gap-2 p-4 border-t">
               <button onClick={() => setShowNewTraineeModal(false)} className="btn btn-secondary">Annuler</button>
-              <button onClick={handleCreateNewTrainee} className="btn btn-primary flex items-center gap-2">
+              <button onClick={handleCreateNewTrainee} disabled={creationStagiaire} aria-busy={creationStagiaire} className="btn btn-primary flex items-center gap-2 disabled:opacity-60 disabled:cursor-wait">
                 <Plus className="w-4 h-4" />
-                Créer et ajouter
+                {creationStagiaire ? 'Enregistrement...' : 'Créer et ajouter'}
               </button>
             </div>
           </div>
