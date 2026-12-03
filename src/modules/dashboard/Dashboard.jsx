@@ -1,7 +1,7 @@
 import { pluriel } from '../../core/genre'
 import { chargerNotifications, estLue } from '../../core/notificationsLecture'
 import { apiFetch } from '../../core/api'
-import { estAVenir, stagiairesPresents, pipelineDevis, tauxConversion, etatBpf, froidARappeler, cleStagiaire } from './lib/accueil'
+import { estAVenir, stagiairesPresents, pipelineDevis, tauxConversion, etatBpf, froidARappeler, cleStagiaire, positionnementsEnAttente } from './lib/accueil'
 import { etatRelanceDevis, todayStr } from '../prospection/components/suivi/suiviUtils'
 import { exerciceBpfSuivi } from '../formation/lib/bpf'
 import { conventionEnvoyee, groupesParSession } from '../formation/lib/etatConvention'
@@ -154,7 +154,7 @@ export default function Dashboard() {
     //  TABLE CORRECTE: trainee_evaluations (pas evaluations_hot)
     traineeEvaluations: [],
     sstCertifications: [], trainingThemes: [],
-    invoices: [], groupes: [],
+    invoices: [], groupes: [], themesAvecTest: new Set(),
   })
 
   // ─── Widget config loading ─────────────────────────────
@@ -192,7 +192,7 @@ export default function Dashboard() {
   const loadData = async () => {
     await Promise.all([fetchClients(), fetchCourses(), fetchTrainees(), fetchSessions()])
     
-    const [ncR, alertsR, reclR, rdvR, cbR, quotesR, notifR, traineeEvalsR, sstR, themesR, invoicesR, groupesR, froidReglR, froidEnvR, froidRepR] = await Promise.all([
+    const [ncR, alertsR, reclR, rdvR, cbR, quotesR, notifR, traineeEvalsR, sstR, themesR, invoicesR, groupesR, froidReglR, froidEnvR, froidRepR, questionsThemeR] = await Promise.all([
       supabase.from('non_conformites').select('*').in('status', ['open', 'in_progress']).order('created_at', { ascending: false }),
       supabase.from('quality_alerts').select('*').eq('status', 'pending').order('created_at', { ascending: false }).limit(10),
       //  reclamations - pas de trainee_id
@@ -214,6 +214,8 @@ export default function Dashboard() {
       supabase.from('froid_reglages').select('company_id, actif, premier_envoi_jours, anciennete_max_jours'),
       fetchAll(() => supabase.from('froid_envois').select('session_id, trainee_id').in('statut', ['envoye', 'ignore']).not('trainee_id', 'is', null)),
       fetchAll(() => supabase.from('evaluations_cold').select('session_id, trainee_id').not('completed_at', 'is', null)),
+      // Tests de positionnement : questions rangées par thème de formation (comme la complétude), pas dans courses
+      fetchAll(() => supabase.from('theme_questions').select('theme_id')),
     ])
     
     // Enrich alerts
@@ -271,6 +273,7 @@ export default function Dashboard() {
       invoices: invoicesR.data || [],
       recyclages,
       groupes: groupesR.data || [],
+      themesAvecTest: new Set((questionsThemeR.data || []).map((q) => q.theme_id).filter(Boolean)),
       froid: {
         reglages: new Map((froidReglR.data || []).map((r) => [r.company_id, r])),
         envoyes: new Set((froidEnvR.data || []).map((e) => cleStagiaire(e.session_id, e.trainee_id))),
@@ -406,21 +409,11 @@ export default function Dashboard() {
     return issues
   }, [sessionsUpcoming30, dashData.groupes])
   
-  // Positionnements via positioning_test_completed
-  const positioningPending = useMemo(() => {
-    let count = 0
-    sessions.filter(s => estAVenir(s) || s.status === 'in_progress').forEach(s => {
-      const sts = stagiairesPresents(s)
-      const hasPositioning = s.courses?.positioning_questions && (
-        Array.isArray(s.courses.positioning_questions) ? s.courses.positioning_questions.length > 0 : true
-      )
-      if (!hasPositioning) return
-      sts.forEach(st => {
-        if (st.positioning_test_completed !== true) count++
-      })
-    })
-    return count
-  }, [sessions])
+  // Positionnements en attente (retour de H du 03/12 : 0 affiché pour 9 tests à faire) : la formation a un test si son
+  // thème a des questions (theme_questions), ou, pour une ancienne fiche, des questions dans courses.positioning_questions
+  const positioningPending = useMemo(
+    () => positionnementsEnAttente(sessions, courses, dashData.themesAvecTest),
+    [sessions, courses, dashData.themesAvecTest])
   
   // Pipeline devis
   const quotesPipeline = useMemo(() => pipelineDevis(dashData.quotes), [dashData.quotes])

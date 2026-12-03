@@ -7,6 +7,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, Navigate, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom'
 import toast from 'react-hot-toast'
 import { Plus, Phone, Mail, Search, Users, Pencil, Eye, Archive, ArchiveRestore, Trash2, Clock, LogOut } from 'lucide-react'
+import { useVillesDuCodePostal } from '../../../core/villes'
 import { useAuthStore } from '../../../core/store'
 import { supabase } from '../../../core/supabase'
 import { PageHeader } from '../../../ui/PageHeader'
@@ -151,6 +152,8 @@ function FichePersonneSheet({ personne = null, onClose, onSaved }) {
       .then(({ data }) => setComptes((data || []).filter((c) => c.is_active !== false || c.id === personne?.profile_id)))
   }, [personne?.profile_id])
   const m = (k) => (e) => setV({ ...v, [k]: e.target.value })
+  // Villes du code postal saisi (retour de Léandra du 03/12) : liste proposée, remplie seule si une seule commune
+  const villes = useVillesDuCodePostal(v.personal_postal_code, v.personal_city, (nom) => setV((x) => ({ ...x, personal_city: nom })))
   const enregistrer = async (e) => {
     e.preventDefault()
     setBusy(true)
@@ -214,8 +217,11 @@ function FichePersonneSheet({ personne = null, onClose, onSaved }) {
             </details>
             <Champ label="Adresse"><input className="input" value={v.personal_address} onChange={m('personal_address')} /></Champ>
             <div className="grid gap-3 grid-cols-[8rem_1fr]">
-              <Champ label="Code postal"><input className="input" value={v.personal_postal_code} onChange={m('personal_postal_code')} /></Champ>
-              <Champ label="Ville"><input className="input" value={v.personal_city} onChange={m('personal_city')} /></Champ>
+              <Champ label="Code postal"><input className="input" inputMode="numeric" maxLength={5} value={v.personal_postal_code} onChange={m('personal_postal_code')} /></Champ>
+              <Champ label="Ville">
+                <input className="input" list="villes-personne" value={v.personal_city} onChange={m('personal_city')} />
+                <datalist id="villes-personne">{villes.map((nom) => <option key={nom} value={nom} />)}</datalist>
+              </Champ>
             </div>
             <div className="grid gap-3 sm:grid-cols-3">
               <Champ label="Contact d'urgence"><input className="input" value={v.emergency_name} onChange={m('emergency_name')} /></Champ>

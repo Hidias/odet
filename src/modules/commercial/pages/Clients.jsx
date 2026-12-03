@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, useRef } from 'react'
+import { useVillesDuCodePostal } from '../../../core/villes'
 import { CHOIX_CIVILITE_CONTACT, pluriel } from '../../../core/genre'
 import { champsNomContact } from '../../../core/nomPersonne'
 import { PageHeader } from '../../../ui/PageHeader'
@@ -290,6 +291,9 @@ export default function Clients() {
   const [form, setForm] = useState({
     name: '', siret: '', address: '', postal_code: '', city: '', tva: '', vat_exempt: false, email: '', phone: '', contact_name: '', contact_function: '', notes: '', status: 'actif', client_type: 'entreprise'
   })
+  // Villes du code postal (retour de Léandra du 03/12), remplie seule si une seule commune
+  const villesClient = useVillesDuCodePostal(form.postal_code, form.city, (nom) => setForm((f) => ({ ...f, city: nom.toUpperCase() })))
+
 
   const [autoFilled, setAutoFilled] = useState(false)
   const [siretEnriching, setSiretEnriching] = useState(false)
@@ -1079,7 +1083,8 @@ export default function Clients() {
                   </div>
                   <div>
                     <label htmlFor="client-ville" className="label">Ville</label>
-                    <input id="client-ville" className="input" value={form.city} onChange={(e) => setForm({...form, city: e.target.value.toUpperCase()})} placeholder="VILLE" />
+                    <input id="client-ville" className="input" list="villes-client" value={form.city} onChange={(e) => setForm({...form, city: e.target.value.toUpperCase()})} placeholder="VILLE" />
+                    <datalist id="villes-client">{villesClient.map((nom) => <option key={nom} value={nom.toUpperCase()} />)}</datalist>
                   </div>
                 </div>
                 <div className="grid grid-cols-2 gap-4">
