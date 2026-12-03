@@ -1,3 +1,4 @@
+import { utilisateurConnecte } from '../../../core/session/utilisateur'
 import { toneStyle } from '../../../ui/StatusBadge'
 import { retirerDeListe } from '../../../ui/retirerAvecAnnulation'
 import { PageHeader } from '../../../ui/PageHeader'
@@ -1107,7 +1108,7 @@ export default function Quotes() {
     setSendSending(true)
     try {
       // Get userId from supabase auth
-      const { data: { user: authUser } } = await supabase.auth.getUser()
+      const { data: { user: authUser } } = await utilisateurConnecte()
       if (!authUser?.id) {
         throw new Error('Session expirée. Reconnectez-vous.')
       }

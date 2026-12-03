@@ -1,3 +1,4 @@
+import { utilisateurConnecte } from '../../../core/session/utilisateur'
 // Accès aux données du module Passeport de prévention.
 // Le numéro de sécurité sociale ne passe jamais par ce fichier : seulement « présent » et ses 3 derniers
 // caractères (fonction pp_nir_etat) ; la saisie et la fabrication des fichiers passent par api/passeport.js.
@@ -33,7 +34,7 @@ export async function loadSettings() {
 }
 
 export async function saveSettings(courseId, values) {
-  const { data: { user } } = await supabase.auth.getUser()
+  const { data: { user } } = await utilisateurConnecte()
   return check(await supabase.from('pp_course_settings')
     .upsert({ ...values, course_id: courseId, updated_at: new Date().toISOString(), updated_by: user?.id || null }, { onConflict: 'course_id' })
     .select('*').single())

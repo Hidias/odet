@@ -1,3 +1,4 @@
+import { utilisateurConnecte } from '../../../core/session/utilisateur'
 import { useState, useEffect } from 'react'
 import { supabase } from '../../../core/supabase'
 import { enregistrer, estAucuneLigne } from '../../../core/enregistrer'
@@ -122,7 +123,7 @@ export default function SessionChecklist({ session }) {
   const handleCheck = async (itemCode, field, value) => {
     setSaving(true)
     try {
-      const { data: userData } = await supabase.auth.getUser()
+      const { data: userData } = await utilisateurConnecte()
       const existingItem = checklistData[itemCode]
 
       // Convertir les chaînes vides en null pour PostgreSQL

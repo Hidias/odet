@@ -1,3 +1,4 @@
+import { relireSiVisible } from '../minuterieVisible'
 import { useEffect, useRef, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import toast from 'react-hot-toast'
@@ -126,9 +127,7 @@ export default function PostIt({ userId, pageTitle, complet = false }) {
   // Réponses non lues : vérifiées à l'ouverture de l'application et toutes les 10 minutes
   useEffect(() => {
     if (!complet || !userId) return undefined
-    chargerMesRetours()
-    const t = setInterval(chargerMesRetours, 600000)
-    return () => clearInterval(t)
+    return relireSiVisible(chargerMesRetours, 600000)
   }, [complet, userId])
   useEffect(() => { if (open && onglet === 'mes') chargerMesRetours() }, [open, onglet])
   // Échap réduit le post-it, sauf si une fenêtre est ouverte par-dessus (elle se ferme d'abord)

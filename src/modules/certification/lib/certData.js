@@ -1,3 +1,4 @@
+import { utilisateurConnecte } from '../../../core/session/utilisateur'
 // Accès aux données du module Certification (suivi, pièces, référentiel, preuves).
 // Les identités viennent de organization_settings ; ce fichier n'écrit aucune valeur d'organisme.
 
@@ -43,7 +44,7 @@ export async function loadSettings() {
 /** Enregistre le suivi. La certification (date, certificateur) est reportée dans organization_settings
  *  par la base (déclencheur cert_settings_sync_org) : on relit seulement l'organisation pour l'affichage. */
 export async function saveSettings(patch, { updateOrganization } = {}) {
-  const { data: u } = await supabase.auth.getUser()
+  const { data: u } = await utilisateurConnecte()
   const lignes = await enregistrerOuLever(supabase.from('cert_settings')
     .update({ ...patch, updated_at: new Date().toISOString(), updated_by: u?.user?.id || null })
     .eq('id', 1).select(), { attendu: 1, message: "Suivi non enregistré : votre compte n'a pas le droit de le modifier." })
@@ -72,7 +73,7 @@ export async function loadDocuments() {
 }
 
 export async function uploadDocument(kind, file, extra = {}) {
-  const { data: u } = await supabase.auth.getUser()
+  const { data: u } = await utilisateurConnecte()
   const path = `${kind}/${Date.now()}-${sanitizeStorageKey(file.name)}`
   const up = await supabase.storage.from(BUCKET).upload(path, file, { upsert: false, contentType: file.type || undefined })
   if (up.error) throw up.error
@@ -129,14 +130,14 @@ export async function loadReferential(code) {
 }
 
 export async function saveIndicatorStatus(code, number, patch) {
-  const { data: u } = await supabase.auth.getUser()
+  const { data: u } = await utilisateurConnecte()
   await enregistrerOuLever(supabase.from('cert_indicator_status').upsert({
     referential_code: code, number, ...patch, updated_at: new Date().toISOString(), updated_by: u?.user?.id || null,
   }, { onConflict: 'referential_code,number' }), { colonnes: 'number', attendu: 1, message: "Indicateur non enregistré : votre compte n'a pas le droit de le modifier." })
 }
 
 export async function addProof(number, { label, note, url, file }, referentialCode = null) {
-  const { data: u } = await supabase.auth.getUser()
+  const { data: u } = await utilisateurConnecte()
   let file_path = null
   let file_name = null
   if (file) {
@@ -179,7 +180,7 @@ export async function loadFindings({ qualiopi = false, codes = null } = {}) {
 }
 
 export async function saveFinding(f) {
-  const { data: u } = await supabase.auth.getUser()
+  const { data: u } = await utilisateurConnecte()
   const row = { ...f }
   if (!row.id) row.created_by = u?.user?.id || null
   if (row.id) {

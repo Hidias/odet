@@ -1,3 +1,4 @@
+import { utilisateurConnecte } from '../../core/session/utilisateur'
 import { pluriel } from '../../core/genre'
 import { chargerNotifications, estLue } from '../../core/notificationsLecture'
 import { apiFetch } from '../../core/api'
@@ -161,7 +162,7 @@ export default function Dashboard() {
   useEffect(() => { loadWidgetConfigs() }, [])
   
   const loadWidgetConfigs = async () => {
-    const { data: { user } } = await supabase.auth.getUser()
+    const { data: { user } } = await utilisateurConnecte()
     if (!user) { setConfigLoaded(true); return }
     
     try { await supabase.rpc('init_dashboard_widgets', { p_user_id: user.id }) } catch(e) { console.warn('init_dashboard_widgets:', e.message) }
@@ -639,7 +640,7 @@ export default function Dashboard() {
   
   const saveConfigs = async (nc) => {
     setWidgetConfigs(nc)
-    const { data: { user } } = await supabase.auth.getUser()
+    const { data: { user } } = await utilisateurConnecte()
     if (!user) return
     try {
       const payload = nc.map(c => ({ widget_id: c.widget_id, position: c.position, size: c.size, visible: c.visible }))
@@ -1261,7 +1262,7 @@ export default function Dashboard() {
             <div className="flex justify-between items-center p-5 border-t bg-gray-50 rounded-b-xl">
               <button onClick={async () => {
                 if (!await confirmer(CONFIRMATION_REINITIALISER_ACCUEIL)) return
-                const { data: { user } } = await supabase.auth.getUser()
+                const { data: { user } } = await utilisateurConnecte()
                 if (!user) return
                 await supabase.from('dashboard_widget_configs').delete().eq('user_id', user.id)
                 await loadWidgetConfigs()

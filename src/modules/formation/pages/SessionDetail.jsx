@@ -1,3 +1,4 @@
+import { utilisateurConnecte } from '../../../core/session/utilisateur'
 import { Tabs } from '../../../ui/Tabs'
 import { retirerAvecAnnulation } from '../../../ui/retirerAvecAnnulation'
 import { PageHeader } from '../../../ui/PageHeader'
@@ -3057,7 +3058,7 @@ export default function SessionDetail() {
     
     try {
       // L'envoi part de la boîte de l'utilisateur connecté (choisie par la route serveur)
-      const { data: { user } } = await supabase.auth.getUser()
+      const { data: { user } } = await utilisateurConnecte()
       
       let successCount = 0
       let errorCount = 0

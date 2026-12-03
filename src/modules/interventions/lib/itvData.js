@@ -1,3 +1,4 @@
+import { utilisateurConnecte } from '../../../core/session/utilisateur'
 // Accès aux données du module Interventions. Clients, sites et contacts : tables existantes, jamais recopiées.
 // Techniciens : comptes du personnel (profiles) cochés dans itv_technicians ; nom et téléphone lus dans le compte.
 
@@ -366,7 +367,7 @@ function totals(lines, tvaRate) {
   return { ht: t.taxBasis, tva: t.taxTotal, ttc: t.grandTotal }
 }
 async function currentUserName() {
-  const { data: { user } } = await supabase.auth.getUser()
+  const { data: { user } } = await utilisateurConnecte()
   if (!user) return null
   const { data } = await supabase.from('profiles').select('first_name, last_name, display_name, email').eq('id', user.id).maybeSingle()
   return data ? profileName(data) : null

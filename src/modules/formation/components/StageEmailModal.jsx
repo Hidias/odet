@@ -1,3 +1,4 @@
+import { utilisateurConnecte } from '../../../core/session/utilisateur'
 import { orgName, orgEmail, orgWebsite, orgCity } from '../../../core/org/currentOrg'
 import { retirerDeListe, retirerAvecAnnulation } from '../../../ui/retirerAvecAnnulation'
 import { fichierDeLInstance } from '../../../core/fichiersInstance'
@@ -355,7 +356,7 @@ export default function StageEmailModal({ session, onClose }) {
     setLoading(true)
     setStep('sending')
 
-    const { data: { user } } = await supabase.auth.getUser()
+    const { data: { user } } = await utilisateurConnecte()
     if (!user) { toast.error('Non authentifié'); setStep('preview'); setLoading(false); return }
 
     const targets = trainees.filter(t => selectedIds.has(t.id))

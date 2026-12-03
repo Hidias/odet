@@ -1,3 +1,4 @@
+import { relireSiVisible } from '../core/minuterieVisible'
 import toast from 'react-hot-toast'
 import { NavLink, Outlet, useNavigate, useLocation, Navigate } from 'react-router-dom'
 import { useState, useEffect, useMemo, useRef, Suspense } from 'react'
@@ -165,9 +166,7 @@ export default function Layout() {
   const chargerNotices = notices.charger
   useEffect(() => {
     if (!user?.id) return undefined
-    chargerNotices()
-    const t = setInterval(chargerNotices, 900000)
-    return () => clearInterval(t)
+    return relireSiVisible(chargerNotices, 900000)
   }, [user?.id, chargerNotices])
   const retoursActif = notices.disponible ? (modules || []).includes('retours') : null
   const settingsItems = useMemo(() => (fieldOnly ? [] : visibleSettingsItems(userRole, can, modules)
@@ -230,9 +229,8 @@ export default function Layout() {
 
   useEffect(() => {
     if (fieldOnly) return undefined
-    loadNotifications()
-    const interval = setInterval(loadNotifications, 60000)
-    return () => clearInterval(interval)
+    // Cloche relue chaque minute, onglet affiché seulement (V99 : 1 974 lectures par jour, surtout d'onglets en fond)
+    return relireSiVisible(loadNotifications, 60000)
   }, [fieldOnly])
 
   const loadNotifications = async () => {

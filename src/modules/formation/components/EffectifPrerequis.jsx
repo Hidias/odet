@@ -1,3 +1,4 @@
+import { utilisateurConnecte } from '../../../core/session/utilisateur'
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import toast from 'react-hot-toast'
@@ -88,7 +89,7 @@ export default function EffectifPrerequis({ session, peutModifier, peutFacturer 
 
   const majLigne = async (id, champs) => {
     setBusy(id)
-    const { data: u } = await supabase.auth.getUser()
+    const { data: u } = await utilisateurConnecte()
     const { error } = await enregistrer(supabase.from('session_trainees')
       .update({ ...champs, prerequis_checked_at: new Date().toISOString(), prerequis_checked_by: u?.user?.id || null }).eq('id', id), { attendu: 1 })
     setBusy(null)

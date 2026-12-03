@@ -1,3 +1,4 @@
+import { utilisateurConnecte } from '../../../core/session/utilisateur'
 import { useState, useEffect } from 'react'
 import { fichierDeLInstance } from '../../../core/fichiersInstance'
 import { supabase } from '../../../core/supabase'
@@ -91,7 +92,7 @@ export default function SessionDocumentAccess({ sessionId, courseId }) {
 
     setUpdating(true)
     try {
-      const { data: userData } = await supabase.auth.getUser()
+      const { data: userData } = await utilisateurConnecte()
       const isActive = !access?.is_active
 
       if (access) {
