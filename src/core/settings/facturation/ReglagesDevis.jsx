@@ -89,6 +89,8 @@ export default function ReglagesDevis() {
   const enregistrerMentions = async () => {
     setOccupe(true)
     const m = Object.fromEntries(MENTIONS.map(([k]) => [k, String(mentions[k] || '').trim()]))
+    // Réglage HT seul gardé avec les mentions (même ligne de réglages, pas de colonne de plus)
+    m.ht_seul_pros = mentions.ht_seul_pros === 'oui' ? 'oui' : ''
     const { error } = await enregistrer(supabase.from('billing_settings').update({ mentions_devis: m, updated_at: new Date().toISOString() }).eq('company_id', r.company_id), { colonnes: 'company_id' })
     setOccupe(false)
     if (error) return toast.error(error.message)
@@ -147,6 +149,11 @@ export default function ReglagesDevis() {
         <>
           <h2 className="section-title">Devis : mentions</h2>
           <p className="text-ui-sm text-gray-500">Imprimées selon le métier du devis et le client. Un texte vide n'est pas imprimé. Les conditions générales jointes sont celles validées dans Qualité › Documents.</p>
+          {/* HT seul (demande de Hubert du 16/11) : jamais pour un particulier, qui doit voir la somme TTC */}
+          <label className="flex items-start gap-2 text-ui text-gray-700 cursor-pointer">
+            <input type="checkbox" className="mt-1" checked={mentions.ht_seul_pros === 'oui'} onChange={(e) => setMentions({ ...mentions, ht_seul_pros: e.target.checked ? 'oui' : '' })} />
+            <span>Devis aux professionnels : montrer seulement le HT (taux de TVA rappelé, « en sus »). Un devis à un particulier garde toujours le total TTC.</span>
+          </label>
           <div className="grid grid-cols-1 gap-4">
             {MENTIONS.map(([k, label, hint]) => (
               <Field key={k} label={label} hint={hint}>

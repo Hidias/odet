@@ -2,7 +2,7 @@ import { pluriel } from '../../core/genre'
 import { chargerNotifications, estLue } from '../../core/notificationsLecture'
 import { apiFetch } from '../../core/api'
 import { estAVenir, stagiairesPresents, pipelineDevis, tauxConversion, etatBpf, froidARappeler, cleStagiaire, positionnementsEnAttente } from './lib/accueil'
-import { etatRelanceDevis, todayStr } from '../prospection/components/suivi/suiviUtils'
+import { etatRelanceDevis, indexAffairesOuvertes, todayStr } from '../prospection/components/suivi/suiviUtils'
 import { exerciceBpfSuivi } from '../formation/lib/bpf'
 import { conventionEnvoyee, groupesParSession } from '../formation/lib/etatConvention'
 import { confirmer } from '../../ui/Confirm'
@@ -262,7 +262,15 @@ export default function Dashboard() {
       if (!recErr) recyclages = rec || []
     } catch { /* vue absente : ancien calcul */ }
     
+    // Affaires ouvertes : un devis suivi dans une affaire n'est plus compté « sans réponse » (retour de H du 09/11)
+    let affairesOuvertes = null
+    try {
+      const { data: aff, error: affErr } = await supabase.from('opportunities').select('quote_id, client_id, stage').not('stage', 'in', '(gagnee,perdue)').limit(2000)
+      if (!affErr) affairesOuvertes = indexAffairesOuvertes(aff)
+    } catch { /* lecture impossible : décompte inchangé */ }
+
     setDashData({
+      affairesOuvertes,
       nonConformites: ncR.data || [], qualityAlerts: enrichedAlerts, reclamations: enrichedRecl,
       purgeStats, rdvsAPrendre: rdvR.data || [],
       callbacksToday: cbR.data || [], quotes: quotesR.data || [], notifications: notifR.data || [],
@@ -422,11 +430,11 @@ export default function Dashboard() {
   const quotesRelance = useMemo(() => {
     const auj = todayStr()
     return (dashData.quotes || [])
-      .map(q => ({ q, etat: etatRelanceDevis(q, auj) }))
+      .map(q => ({ q, etat: etatRelanceDevis(q, auj, dashData.affairesOuvertes) }))
       .filter(({ etat }) => etat?.type === 'sans_reponse')
       .map(({ q, etat }) => ({ ...q, daysSinceSent: etat.jours }))
       .sort((a, b) => b.daysSinceSent - a.daysSinceSent)
-  }, [dashData.quotes])
+  }, [dashData.quotes, dashData.affairesOuvertes])
 
   const monthlyCA = useMemo(() => {
     const inv = dashData.invoices.filter(i => i.status !== 'cancelled')

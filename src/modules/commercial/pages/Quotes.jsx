@@ -58,7 +58,7 @@ import { ouvrirFichier, readableUrl } from '../../../core/storageUtils'
 import { chargerTarifs, prixFormation, prixFrais, ligneAuTarif, appliquerTarifs } from '../../../core/tarifs/tarifsClient'
 import { FRAIS_CATALOGUE } from '../lib/fraisCatalogue'
 import BadgeTarifClient from '../components/BadgeTarifClient'
-import { etatRelanceDevis, todayStr } from '../../prospection/components/suivi/suiviUtils'
+import { etatRelanceDevis, indexAffairesOuvertes, todayStr } from '../../prospection/components/suivi/suiviUtils'
 import { adressesProposees as adressesProposeesDevis } from '../lib/adressesEnvoi'
 
 // Statuts d'un devis déjà accepté (contrat et livraison déjà préparés par la base)
@@ -198,6 +198,7 @@ export default function Quotes() {
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
   const [quotes, setQuotes] = useState([])
+  const [affaires, setAffaires] = useState(null) // affaires ouvertes : devis et clients (badge « sans réponse »)
   const [clients, setClients] = useState([])
   const [contacts, setContacts] = useState([])
   // Client combobox
@@ -342,6 +343,9 @@ export default function Quotes() {
       fetchAll(() => supabase.from('clients').select('id, name, siret, siren, address, postal_code, city, contact_name, contact_phone, contact_email, status, client_type, tva, effectif, taille_entreprise, opco_subrogation_end').order('name')),
       fetchAll(() => supabase.from('courses').select('id, title, code, price_ht, duration_hours, duration_days, description').order('title'))
     ])
+    // Affaires ouvertes : lues à part, sans bloquer la page si la lecture échoue (badge alors inchangé)
+    supabase.from('opportunities').select('quote_id, client_id, stage').not('stage', 'in', '(gagnee,perdue)').limit(2000)
+      .then(({ data, error }) => setAffaires(error ? null : indexAffairesOuvertes(data)), () => setAffaires(null))
     setQuotes(quotesRes.data || [])
     setClients(clientsRes.data || [])
     setCourses(coursesRes.data || [])
@@ -1267,11 +1271,11 @@ export default function Quotes() {
     const auj = todayStr()
     // Devis mis en veille dans le Suivi commercial : ni rappel ni bandeau avant la date de réveil (A6)
     return quotes
-      .map(q => ({ q, etat: etatRelanceDevis(q, auj) }))
+      .map(q => ({ q, etat: etatRelanceDevis(q, auj, affaires) }))
       .filter(({ etat }) => etat?.type === 'sans_reponse')
       .map(({ q, etat }) => ({ ...q, daysSinceSent: etat.jours }))
       .sort((a, b) => b.daysSinceSent - a.daysSinceSent)
-  }, [quotes])
+  }, [quotes, affaires])
 
   // money() → importé depuis ../lib/utils
 
@@ -1380,9 +1384,9 @@ export default function Quotes() {
         </span>
       ) },
       { key: 'client', label: 'Client', mobile: 'title', render: (q) => <span className="font-semibold text-gray-900">{q.clients?.name || 'Client inconnu'}</span> },
-      { key: 'object', label: 'Objet', hideBelow: 'lg', className: 'max-w-[16rem] truncate', render: (q) => q.object || '' },
+      { key: 'object', label: 'Objet', hideBelow: 'lg', className: 'max-w-[13rem] truncate', render: (q) => q.object || '' },
       { key: 'status', label: 'Statut', render: (q) => {
-        const etat = etatRelanceDevis(q)
+        const etat = etatRelanceDevis(q, undefined, affaires)
         return (
           <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
             <span className={`px-2 py-0.5 rounded text-ui-sm font-medium whitespace-nowrap ${STATUS_CONFIG[q.status]?.class || 'bg-gray-100'}`}>
@@ -1390,14 +1394,17 @@ export default function Quotes() {
             </span>
             {etat?.type === 'relance' && <span className="px-2 py-0.5 rounded-full text-ui-sm font-medium whitespace-nowrap bg-gray-100 text-gray-600">Relance le {format(new Date(`${etat.date}T12:00:00`), 'dd/MM')}</span>}
             {etat?.type === 'sans_reponse' && <span className={`px-2 py-0.5 rounded-full text-ui-sm font-medium whitespace-nowrap ${etat.ton === 'danger' ? 'bg-[rgb(var(--c-danger-bg))] text-[rgb(var(--c-danger))]' : 'bg-[rgb(var(--c-warning-bg))] text-[rgb(var(--c-warning))]'}`}>{etat.jours} j sans réponse</span>}
+            {etat?.type === 'affaire' && <span className="px-2 py-0.5 rounded-full text-ui-sm font-medium whitespace-nowrap bg-gray-100 text-gray-600">Affaire en cours</span>}
           </span>
         )
       } },
       { key: 'quote_date', label: 'Date du devis', className: 'whitespace-nowrap', render: (q) => (q.quote_date ? format(new Date(q.quote_date), 'dd MMM yyyy', { locale: fr }) : '-') },
       { key: 'validity_date', label: 'Validité', hideBelow: 'xl', className: 'whitespace-nowrap', render: (q) => (q.validity_date ? format(new Date(q.validity_date), 'dd/MM/yyyy') : '-') },
-      { key: 'total_ttc', label: 'TTC', align: 'right', mobile: 'aside', className: 'whitespace-nowrap', render: (q) => <span className="font-bold text-gray-900">{money(q.total_ttc)}</span> },
-      { key: 'total_ht', label: 'HT', align: 'right', mobile: 'aside', className: 'whitespace-nowrap', render: (q) => <span className="text-ui-sm text-gray-500">{money(q.total_ht)} HT</span> },
-      { key: 'created_by', label: 'Créé par', hideBelow: 'xl', render: (q) => q.created_by },
+      // HT et TTC dans une seule colonne : la liste tient dans la largeur sans défiler sur le côté (retour de H du 16/11)
+      { key: 'total_ht', label: 'Montant', align: 'right', mobile: 'aside', className: 'whitespace-nowrap', render: (q) => (
+        <span className="inline-flex flex-col items-end leading-tight"><span className="font-bold text-gray-900">{money(q.total_ht)} HT</span><span className="text-ui-sm text-gray-500">{money(q.total_ttc)} TTC</span></span>
+      ) },
+      // « Créé par » retiré de la liste (visible sur le devis ouvert) : le tableau tient sans défilement latéral
       { key: 'actions', label: '', srLabel: 'Actions', actions: true, render: (q) => (
         <button onClick={(e) => { e.stopPropagation(); if (actionMenuId === q.id) return fermerMenu(); setActionAncre(e.currentTarget.getBoundingClientRect()); setActionMenuId(q.id) }}
           aria-label="Actions du devis" title="Actions du devis" aria-haspopup="menu" aria-expanded={actionMenuId === q.id}
@@ -1848,6 +1855,10 @@ export default function Quotes() {
     )
   }
 
+  // Cases à remplir en couleur (retour de Léandra du 16/11) : une case vide nécessaire au devis ressort, elle redevient
+  // normale dès qu'elle est remplie ; la saisie suivante se voit d'un coup d'œil
+  const aRemplir = (v) => (String(v ?? '').trim() === '' ? ' bg-[rgb(var(--c-warning-bg))] border-[rgb(var(--c-warning))]' : '')
+
   function renderForm() {
     const totals = calcTotals(items, currentQuote.discount_percent, currentQuote.tva_rate, currentQuote.tva_applicable)
     const selectedClient = clients.find(c => c.id === currentQuote.client_id)
@@ -1959,7 +1970,7 @@ export default function Quotes() {
                   <input id="devis-objet" type="text" value={currentQuote.object} list="devis-objets-proposes"
                     onChange={(e) => setCurrentQuote(prev => ({ ...prev, object: e.target.value }))}
                     placeholder="Choisir dans la liste ou écrire librement"
-                    className="w-full px-3 py-2 border border-gray-200 rounded-ui-sm focus:ring-2 focus:ring-primary-500" />
+                    className={`w-full px-3 py-2 border border-gray-200 rounded-ui-sm focus:ring-2 focus:ring-primary-500${aRemplir(currentQuote.object)}`} />
                   <datalist id="devis-objets-proposes">
                     {objetsProposes(objetsDevis, metierDevis(currentQuote, items)).map((o) => <option key={o} value={o} />)}
                   </datalist>
@@ -2088,7 +2099,7 @@ export default function Quotes() {
                         placeholder="Code" className="w-16 sm:w-24 px-2 py-1.5 border border-gray-200 rounded text-ui-sm font-mono flex-shrink-0" />
                       <input type="text" value={item.description_title} onChange={(e) => updateItem(idx, 'description_title', e.target.value)}
                         placeholder="Titre de la ligne *"
-                        className="flex-1 px-2 py-1.5 border border-gray-200 rounded text-ui font-medium" />
+                        className={`flex-1 px-2 py-1.5 border border-gray-200 rounded text-ui font-medium${aRemplir(item.description_title)}`} />
                       <button onClick={() => removeItem(idx)}
                         className="p-1.5 text-gray-300 hover:text-[rgb(var(--c-danger))] transition-colors flex-shrink-0"><Trash2 size={14} /></button>
                     </div>
@@ -2128,7 +2139,7 @@ export default function Quotes() {
                       <div className="flex items-center gap-1">
                         <label className="text-ui-sm text-gray-400 whitespace-nowrap">Qté</label>
                         <input type="text" inputMode="decimal" value={item.quantity} onChange={(e) => updateItem(idx, 'quantity', e.target.value)}
-                          className="w-14 px-2 py-1 border border-gray-200 rounded text-ui text-center" />
+                          className={`w-14 px-2 py-1 border border-gray-200 rounded text-ui text-center${aRemplir(item.quantity)}`} />
                       </div>
                       <div className="flex items-center gap-1">
                         <label className="text-ui-sm text-gray-400">Unité</label>
@@ -2138,7 +2149,7 @@ export default function Quotes() {
                       <div className="flex items-center gap-1">
                         <label className="text-ui-sm text-gray-400">PU HT</label>
                         <input type="text" inputMode="decimal" value={item.unit_price_ht} onChange={(e) => updateItem(idx, 'unit_price_ht', e.target.value)}
-                          className="w-20 px-2 py-1 border border-gray-200 rounded text-ui text-right" />
+                          className={`w-20 px-2 py-1 border border-gray-200 rounded text-ui text-right${aRemplir(item.unit_price_ht)}`} />
                         {ligneAuTarif(tarifs, item) && <BadgeTarifClient />}
                       </div>
                       <div className="flex items-center gap-1">

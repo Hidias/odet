@@ -55,7 +55,8 @@ export function itemRow(it, opts) {
  */
 export function renderCommercialDoc(doc, Lsource, p) {
   // Devis ou facture sans aucune formation (maintenance, matériel) : ni NDA ni mention Qualiopi
-  const L = p.formation === false ? orgHorsFormation(Lsource) : Lsource
+  // Devis et factures : logo agrandi en tête et rappelé en pied de page (retour de Léandra du 16/11)
+  const L = { ...(p.formation === false ? orgHorsFormation(Lsource) : Lsource), logoGrand: true, logoPied: true }
   const t = L.theme
   const M = PAGE_MARGIN
   const f = startDocument(doc, L, { ref: p.ref, docLabel: p.docLabel, code: p.code, title: p.title, subtitle: p.subtitle || null, densite: p.densite || 1 })
@@ -194,6 +195,8 @@ export function renderCommercialDoc(doc, Lsource, p) {
       if (r.grand) { data.cell.styles.fillColor = t.primary; data.cell.styles.textColor = [255, 255, 255]; data.cell.styles.fontSize = 10; data.cell.styles.cellPadding = { top: 2.4, bottom: 2.4, left: 3, right: 3 } }
       if (r.due) { data.cell.styles.fillColor = t.surface; data.cell.styles.textColor = t.primary; data.cell.styles.fontStyle = 'bold'; data.cell.styles.fontSize = 9.5 }
       if (r.muted) data.cell.styles.textColor = t.muted
+      // Remise mise en évidence (retour de Léandra du 16/11) : couleur d'accent, en gras
+      if (r.remise) { data.cell.styles.textColor = t.accent; data.cell.styles.fontStyle = 'bold' }
     },
     didDrawCell: (data) => {
       const i = data.row.index

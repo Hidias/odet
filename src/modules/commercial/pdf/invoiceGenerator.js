@@ -142,7 +142,7 @@ async function construireFacture(invoice, items, client, contact, options) {
   var totalRows = []
   totalRows.push({ label: 'Total HT', value: fe(totals.subtotalHt) })
   if (totals.discountAmt > 0) {
-    totalRows.push({ label: (invoice.discount_label || 'Remise') + ' (' + fmtRate(invoice.discount_percent) + ')', value: '-' + fe(totals.discountAmt), muted: true })
+    totalRows.push({ label: (invoice.discount_label || 'Remise') + ' (' + fmtRate(invoice.discount_percent) + ')', value: '-' + fe(totals.discountAmt), remise: true })
     totalRows.push({ label: 'Total net HT', value: fe(totals.netHt), bold: true })
   }
   if (tvaOn) rates.forEach(function (r) { totalRows.push({ label: 'TVA ' + fmtRate(r), value: fe(totals.tvaByRate[r].tva) }) })
