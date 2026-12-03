@@ -1350,6 +1350,10 @@ _LU_MOI = "profile_id = (select auth.uid())"
 _LU_ECR = "(profile_id = (select auth.uid()) and notification_id in (select n.id from public.notifications n))"
 tdx('0535', 'notification_reads', sel=_LU_MOI, ins=_LU_ECR, upd=_LU_ECR, dele=_LU_MOI)
 
+# Compteur des numéros clients (0536, 03/12) : lu avec les fiches clients, écrit seulement par la base
+# (app.client_numero_donner), aucune règle d'écriture.
+tdx('0536', 'client_number_sequences', sel=f"company_id in {societes('clients.fiches.voir')}")
+
 # EPI remis au personnel (0394, liste unique A5) : lus par la RH et par la personne elle-même, remis et modifiés par
 # qui gère les dossiers du personnel ; la sortie du stock se fait par la base à la remise.
 tdx('0394', 'hr_ppe_handovers', sel=f"({_RH_DOS} or {_RH_MOI})", ins=_RH_GER, upd=_RH_GER, dele=_RH_GER)

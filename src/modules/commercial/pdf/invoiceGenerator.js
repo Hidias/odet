@@ -203,6 +203,7 @@ async function construireFacture(invoice, items, client, contact, options) {
       [isCredit ? null : 'Échéance', isCredit ? null : fd(invoice.due_date)],
       ['Période de service', invoice.service_start_date ? fd(invoice.service_start_date) + (invoice.service_end_date && invoice.service_end_date !== invoice.service_start_date ? ' au ' + fd(invoice.service_end_date) : '') : null],
       [invoice.invoice_kind === 'acompte' && invoice.deposit_paid_on ? 'Date du versement' : null, invoice.invoice_kind === 'acompte' && invoice.deposit_paid_on ? fd(invoice.deposit_paid_on) : null],
+      ['N° client', displayClient && displayClient.client_number ? String(displayClient.client_number) : null],
       ['Réf. client', invoice.client_reference || null],
       ['Session', invoice.session_reference || null],
     ],
