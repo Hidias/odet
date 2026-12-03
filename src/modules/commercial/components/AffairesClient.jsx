@@ -106,7 +106,7 @@ export default function AffairesClient({ client, peutModifierFiche, peutAffaires
         )}
 
         <div className="border-t border-gray-100 pt-3 flex flex-wrap items-center gap-x-5 gap-y-1 text-ui-sm text-gray-600">
-          <span>Segment : {client.segment ? label('segment', client.segment) : '—'}</span>
+          <span>Catégorie : {client.segment ? label('segment', client.segment) : '—'}</span>
           <span>Source : {client.source ? label('source', client.source) : '—'}{client.source_detail ? ` (${client.source_detail})` : ''}</span>
           <span>Responsable : {responsable || '—'}</span>
           {origines.disponible && <span>Apporté par : {(() => {
@@ -127,7 +127,7 @@ export default function AffairesClient({ client, peutModifierFiche, peutAffaires
           <div className="rounded-ui border border-gray-200 p-3 space-y-3">
             <div className="grid sm:grid-cols-3 gap-3">
               <div>
-                <label className="label" htmlFor="cf-seg">Segment</label>
+                <label className="label" htmlFor="cf-seg">Catégorie</label>
                 <select id="cf-seg" className="select" value={fiche.segment} onChange={(e) => setFiche((f) => ({ ...f, segment: e.target.value }))}>
                   <option value="">—</option>{listes.segment.filter((s) => s.is_active !== false).map((s) => <option key={s.code} value={s.code}>{s.label}</option>)}
                 </select>

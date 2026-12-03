@@ -25,6 +25,7 @@ import { useMarquesDemo } from '../../../core/demo/marquesDemo'
 import { useOuvrirSiDemande } from '../../../ui/useOuvrirSiDemande'
 
 import { confirmer } from '../../../ui/Confirm'
+import { useListesCommerciales } from '../components/AffaireSheets'
 // Pastille de statut de la liste
 const STATUTS_CLIENT = {
   actif: { label: 'Actif', cls: 'bg-[rgb(var(--c-success-bg))] text-[rgb(var(--c-success))]' },
@@ -265,6 +266,11 @@ export default function Clients() {
   const [filterStatus, setFilterStatus] = useState('all')
   // Entreprises (tous les professionnels) ou particuliers : deux listes séparées
   const [clientKind, setClientKind] = useState('pro')
+  // Catégorie commerciale (liste « segment » des réglages commerciaux) : saisie et filtre (retour d'Anthony du 09/11)
+  const listesCo = useListesCommerciales()
+  const categories = (listesCo.segment || []).filter((x) => x.is_active !== false)
+  const libelleCategorie = (code) => (listesCo.segment || []).find((x) => x.code === code)?.label || null
+  const [filtreCategorie, setFiltreCategorie] = useState('')
   // Clients ou prospects (0507) : une fiche passe « client » d'elle-même au premier devis validé ou à la première facture émise
   const [typeFiche, setTypeFiche] = useState('client')
   const [sortField, setSortField] = useState('name')
@@ -395,10 +401,11 @@ export default function Clients() {
   const correspond = (c) => !search || `${c.name || ''} ${c.siret || ''} ${c.contact_name || ''} ${c.address || ''} ${c.email || ''} ${c.contact_email || ''}`.toLowerCase().includes(search.toLowerCase())
   const autreOnglet = clients.filter(c => memeGenre(c) && (typeFiche === 'client' ? !estClient(c) : estClient(c)) && c.status !== 'archive' && correspond(c)).length
   const filtered = kindClients.filter(c => {
-    const searchFields = `${c.name || ''} ${c.siret || ''} ${c.contact_name || ''} ${c.address || ''} ${c.email || ''} ${c.contact_email || ''}`.toLowerCase()
+    const searchFields = `${c.name || ''} ${c.legal_name || ''} ${c.siret || ''} ${c.contact_name || ''} ${c.address || ''} ${c.email || ''} ${c.contact_email || ''}`.toLowerCase()
     const matchSearch = !search || searchFields.includes(search.toLowerCase())
     const matchStatus = filterStatus === 'all' ? c.status !== 'archive' : c.status === filterStatus
-    return matchSearch && matchStatus
+    const matchCategorie = !filtreCategorie || (filtreCategorie === '_aucune' ? !c.segment : c.segment === filtreCategorie)
+    return matchSearch && matchStatus && matchCategorie
   }).sort((a, b) => {
     const dir = sortDir === 'asc' ? 1 : -1
     if (sortField === 'name') return dir * (a.name || '').localeCompare(b.name || '')
@@ -425,10 +432,12 @@ export default function Clients() {
         notes: client.notes || '',
         status: client.status === 'prospect' ? 'actif' : (client.status || 'actif'),
         client_type: client.client_type || 'entreprise',
+        legal_name: client.legal_name || '',
+        segment: client.segment || '',
       })
       setSelectedClient(client)
     } else {
-      setForm({ name: '', siret: '', address: '', postal_code: '', city: '', tva: '', vat_exempt: false, email: '', phone: '', contact_name: '', contact_function: '', notes: '', status: 'actif', client_type: 'entreprise' })
+      setForm({ name: '', siret: '', address: '', postal_code: '', city: '', tva: '', vat_exempt: false, email: '', phone: '', contact_name: '', contact_function: '', notes: '', status: 'actif', client_type: 'entreprise', legal_name: '', segment: '' })
       setAutoFilled(false)
       setSelectedClient(null)
     }
@@ -450,6 +459,7 @@ export default function Clients() {
     await createClient({
       ...formData,
       name: formatCompanyName(formData.name, formData.client_type),
+      legal_name: formData.client_type === 'particulier' ? null : (formatCompanyName((formData.legal_name || '').trim(), formData.client_type) || null),
       contact_email: formData.email,
       contact_phone: formData.phone,
       tva: formData.vat_exempt ? null : (formData.tva || null),
@@ -469,6 +479,7 @@ export default function Clients() {
       await updateClient(selectedClient.id, {
         ...form,
         name: formatCompanyName(form.name, form.client_type),
+        legal_name: form.client_type === 'particulier' ? null : (formatCompanyName((form.legal_name || '').trim(), form.client_type) || null),
         contact_email: form.email,
         contact_phone: form.phone,
         tva: form.vat_exempt ? null : (form.tva || null),
@@ -822,6 +833,16 @@ export default function Clients() {
             <option value="pro">Entreprises</option>
             <option value="particulier">Particuliers</option>
           </select>
+          {clientKind === 'pro' && categories.length > 0 && (
+            <>
+              <label className="sr-only" htmlFor="clients-categorie">Catégorie</label>
+              <select id="clients-categorie" className="input w-full sm:w-52" value={filtreCategorie} onChange={(e) => setFiltreCategorie(e.target.value)}>
+                <option value="">Toutes catégories</option>
+                {categories.map((x) => <option key={x.code} value={x.code}>{x.label}</option>)}
+                <option value="_aucune">Sans catégorie</option>
+              </select>
+            </>
+          )}
           <div className="flex bg-gray-100 rounded-ui-sm p-1 gap-0.5 max-w-full overflow-x-auto">
             {[
               { key: 'all', label: 'Tous', count: kindClients.filter(c => c.status !== 'archive').length },
@@ -863,6 +884,11 @@ export default function Clients() {
                 <span className="font-medium text-gray-900 text-ui">{client.name}</span>
                 <BadgeTest tbl="clients" id={client.id} className="ml-2" />
                 {client.siren && <span className="text-ui-sm text-gray-400 ml-2 font-mono">{client.siren}</span>}
+                {(client.legal_name && client.legal_name !== client.name) || client.segment ? (
+                  <span className="block text-ui-sm text-gray-500">
+                    {[client.legal_name && client.legal_name !== client.name ? client.legal_name : null, libelleCategorie(client.segment)].filter(Boolean).join(' · ')}
+                  </span>
+                ) : null}
               </>
             ) },
             { key: 'city', label: 'Ville', sortKey: 'city', hideBelow: 'lg', className: 'text-ui text-gray-600', render: (client) => (
@@ -1047,6 +1073,23 @@ export default function Clients() {
                   <label htmlFor="client-nom" className="label">{form.client_type === 'particulier' ? 'Nom et prénom *' : "Nom de l'entreprise *"}</label>
                   <input id="client-nom" className="input" value={form.name} onChange={(e) => setForm({...form, name: formatCompanyName(e.target.value, form.client_type)})} />
                 </div>
+                {form.client_type !== 'particulier' && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label htmlFor="client-raison" className="label">Raison sociale</label>
+                    <input id="client-raison" className="input" value={form.legal_name || ''} placeholder="Si elle diffère du nom"
+                      onChange={(e) => setForm({...form, legal_name: formatCompanyName(e.target.value, form.client_type)})} />
+                  </div>
+                  <div>
+                    <label htmlFor="client-categorie" className="label">Catégorie</label>
+                    <select id="client-categorie" className="input" value={form.segment || ''} onChange={(e) => setForm({...form, segment: e.target.value})}>
+                      <option value="">Non précisée</option>
+                      {categories.map((x) => <option key={x.code} value={x.code}>{x.label}</option>)}
+                      {form.segment && !categories.some((x) => x.code === form.segment) && <option value={form.segment}>{libelleCategorie(form.segment) || form.segment}</option>}
+                    </select>
+                  </div>
+                </div>
+                )}
                 
                 {form.client_type !== 'particulier' && (
                 <div>

@@ -265,7 +265,8 @@ export const useDataStore = create((set, get) => ({
       client_type: client.client_type || 'entreprise',
     }
     // Lot 2 (0041) : informations reprises du répertoire, envoyées seulement quand elles existent
-    for (const k of ['legal_name', 'forme_juridique', 'naf_code', 'naf', 'naf_label', 'effectif', 'dirigeant_nom', 'dirigeant_qualite',
+    // segment : catégorie commerciale (hôtellerie, BTP…), retour d'Anthony du 09/11
+    for (const k of ['legal_name', 'segment', 'forme_juridique', 'naf_code', 'naf', 'naf_label', 'effectif', 'dirigeant_nom', 'dirigeant_qualite',
       'date_creation', 'etat_administratif', 'registry_snapshot', 'registry_synced_at']) {
       if (client[k] != null && client[k] !== '') validClient[k] = client[k]
     }
@@ -305,6 +306,9 @@ export const useDataStore = create((set, get) => ({
     if (updates.client_type !== undefined) validUpdates.client_type = updates.client_type
     if (updates.tva !== undefined) validUpdates.tva = updates.tva
     if (updates.vat_exempt !== undefined) validUpdates.vat_exempt = !!updates.vat_exempt
+    // Raison sociale et catégorie modifiables depuis la fiche (retour d'Anthony du 09/11) ; vide = effacé
+    if (updates.legal_name !== undefined) validUpdates.legal_name = updates.legal_name || null
+    if (updates.segment !== undefined) validUpdates.segment = updates.segment || null
     
     console.log('Updating client:', id, validUpdates)
     const { data, error } = await supabase
