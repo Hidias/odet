@@ -18,6 +18,7 @@ import { DemandeSheet } from './Absences'
 import { DocumentsFiche, HabilitationsFiche, SanteFiche } from './DocumentsSante'
 import EpiFiche from './EpiFiche'
 import MaSignature from '../../../core/signatures/MaSignature'
+import { societeEnCours } from '../../../core/company/societes'
 import { EntretiensFiche } from './EntretiensListes'
 
 const fr = (d) => (d ? new Date(`${String(d).slice(0, 10)}T12:00:00`).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' }) : '')
@@ -63,10 +64,16 @@ export default function MonEspace() {
 
   if (fiche === undefined) return <Spinner />
   if (!fiche) {
+    // « Ma signature » ne dépend pas de la fiche du personnel (elle est rangée par compte et par société) : elle reste
+    // accessible sans fiche, pour que les associés signent dès leur première connexion (bascule du 11/12).
+    const societe = societeEnCours()
     return (
-      <EmptyState title="Aucune fiche du personnel reliée à votre compte" compact>
-        Demandez à la RH de relier votre compte à votre fiche : vous retrouverez ici vos congés, vos heures, vos documents et vos habilitations.
-      </EmptyState>
+      <div className="space-y-3">
+        <EmptyState title="Aucune fiche du personnel reliée à votre compte" compact>
+          Demandez à la RH de relier votre compte à votre fiche : vous retrouverez ici vos congés, vos heures, vos documents et vos habilitations.
+        </EmptyState>
+        {societe && <MaSignature companyId={societe} />}
+      </div>
     )
   }
 
