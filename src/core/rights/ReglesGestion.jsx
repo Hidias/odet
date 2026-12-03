@@ -16,7 +16,9 @@ const PERIMETRES = [
   { scope: 'invoice', label: 'Factures', valideur: 'facturation.factures.valider', defaut: 'always', parClient: true },
   { scope: 'quote', label: 'Devis', valideur: 'commercial.devis.modifier', defaut: 'none' },
   { scope: 'purchase_order', label: 'Commandes d\'achat', valideur: 'stock.commandes.valider', defaut: 'always' },
-  { scope: 'absence', label: 'Absences', valideur: 'rh.absences.valider', defaut: 'always' },
+  // Étapes après la première (0535) : chaque étape demande une autre personne que les précédentes
+  { scope: 'absence', label: 'Absences', valideur: 'rh.absences.valider', defaut: 'always',
+    etapes: [{ code: 'rh.absences.direction', label: 'Puis validation de la direction' }] },
   { scope: 'timesheet', label: 'Heures', valideur: 'rh.heures.valider', defaut: 'always' },
   { scope: 'expense', label: 'Notes de frais', valideur: 'frais.notes.valider', defaut: 'always' },
 ]
@@ -25,8 +27,11 @@ const MODES = { none: 'Aucune validation', always: 'Toujours validé', threshold
 function LigneRegle({ titre, regle, perimetre, onSave, onRemove, occupe }) {
   const [mode, setMode] = useState(regle?.mode || perimetre.defaut)
   const [seuil, setSeuil] = useState(regle?.threshold ?? '')
-  useEffect(() => { setMode(regle?.mode || perimetre.defaut); setSeuil(regle?.threshold ?? '') }, [regle, perimetre.defaut])
-  const change = (regle?.mode || perimetre.defaut) !== mode || String(regle?.threshold ?? '') !== String(seuil)
+  const etapesBase = (regle?.extra_steps || []).join('|')
+  const [etapes, setEtapes] = useState(regle?.extra_steps || [])
+  useEffect(() => { setMode(regle?.mode || perimetre.defaut); setSeuil(regle?.threshold ?? ''); setEtapes(regle?.extra_steps || []) }, [regle, perimetre.defaut])
+  const change = (regle?.mode || perimetre.defaut) !== mode || String(regle?.threshold ?? '') !== String(seuil) || etapes.join('|') !== etapesBase
+  const cocher = (code, oui) => setEtapes((l) => oui ? [...l.filter((c) => c !== code), code] : l.filter((c) => c !== code))
   const seuilInvalide = mode === 'threshold' && (seuil === '' || Number(seuil) < 0)
   return (
     <li className="py-2 grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
@@ -45,8 +50,14 @@ function LigneRegle({ titre, regle, perimetre, onSave, onRemove, occupe }) {
             <span className="text-ui-sm text-gray-500">€ HT</span>
           </label>
         )}
+        {mode !== 'none' && (perimetre.etapes || []).map((e) => (
+          <label key={e.code} className="flex items-center gap-1 text-ui-sm">
+            <input type="checkbox" checked={etapes.includes(e.code)} disabled={occupe} onChange={(ev) => cocher(e.code, ev.target.checked)} />
+            {e.label}
+          </label>
+        ))}
         <button type="button" className="btn btn-primary btn-sm" disabled={!change || seuilInvalide || occupe}
-          onClick={() => onSave(mode, mode === 'threshold' ? Number(seuil) : null)}>Enregistrer</button>
+          onClick={() => onSave(mode, mode === 'threshold' ? Number(seuil) : null, perimetre.etapes ? (mode === 'none' ? [] : etapes) : undefined)}>Enregistrer</button>
         {onRemove && <button type="button" className="btn btn-ghost btn-icon" aria-label={`Retirer la règle : ${titre}`} disabled={occupe} onClick={onRemove}><Trash2 className="w-4 h-4" /></button>}
       </div>
     </li>
@@ -71,11 +82,13 @@ function Circuits({ companyId }) {
   }
   useEffect(() => { charger() }, [companyId])
 
-  const enregistrer = async (p, clientId, mode, seuil) => {
+  const enregistrer = async (p, clientId, mode, seuil, etapes) => {
     setOccupe(true)
     try {
       const existante = regles.find((r) => r.scope === p.scope && (r.client_id || null) === (clientId || null))
       const ligne = { mode, threshold: seuil, validator_right: existante?.validator_right || p.valideur, is_active: true, updated_at: new Date().toISOString() }
+      // Étapes supplémentaires : écrites seulement pour un périmètre qui en propose (sinon celles en base restent)
+      if (etapes !== undefined) ligne.extra_steps = etapes
       const { error } = existante
         ? await supabase.from('approval_rules').update(ligne).eq('id', existante.id)
         : await supabase.from('approval_rules').insert({ ...ligne, company_id: companyId, scope: p.scope, client_id: clientId || null })
@@ -108,7 +121,7 @@ function Circuits({ companyId }) {
         {PERIMETRES.map((p) => (
           <LigneRegle key={p.scope} titre={p.label} perimetre={p} occupe={occupe}
             regle={regles.find((r) => r.scope === p.scope && !r.client_id) || null}
-            onSave={(m, s) => enregistrer(p, null, m, s)} />
+            onSave={(m, s, e) => enregistrer(p, null, m, s, e)} />
         ))}
       </ul>
       <h3 className="font-semibold mt-2">Factures : règle propre à un client</h3>
