@@ -13,6 +13,7 @@ import { demander } from '../../../ui/Confirm'
 import {
   nomComplet, heures, ajouterJours, chargerAnnuaire, chargerDemandes, chargerSemainesAValider, chargerAbsencesPeriode,
   chargerMaFiche, deciderAbsence,
+  avecEtapes, enAttente,
 } from '../lib/rhData'
 import { etatEcheance, chargerEcheances, chargerVigilance } from '../lib/rhDocuments'
 
@@ -63,7 +64,7 @@ export default function TableauRH({ peutValiderAbsences, peutValiderHeures, peut
       ])
       setD({
         annuaire,
-        demandes: demandes.filter((r) => r.person_id !== fiche?.id),
+        demandes: await avecEtapes(demandes.filter((r) => r.person_id !== fiche?.id)),
         semaines: semaines.filter((s) => s.person_id !== fiche?.id),
         absences,
         echeances: echeances.filter((e) => e.kind !== 'fin_essai' || e.due_on >= aujourdhui),
@@ -101,7 +102,9 @@ export default function TableauRH({ peutValiderAbsences, peutValiderHeures, peut
       <button type="button" className="btn btn-secondary btn-sm" onClick={() => decider(approvalId, 'rejected', quoi)}><X className="w-4 h-4" aria-hidden="true" />{quoi === 'semaine' ? 'Renvoyer' : 'Refuser'}</button>
     </div>
   )
-  const nbValidations = d.demandes.length + d.semaines.length
+  // 0535 : seules les demandes que ce compte peut valider à leur étape comptent
+  const aDecider = d.demandes.filter((r) => r.peutDecider !== false)
+  const nbValidations = aDecider.length + d.semaines.length
 
   return (
     <div className="space-y-3">
@@ -118,7 +121,7 @@ export default function TableauRH({ peutValiderAbsences, peutValiderHeures, peut
       )}
       <div className="grid gap-2 grid-cols-2 lg:grid-cols-4">
         <Chiffre label="En poste" valeur={enPoste.length} aide={annuaireVide ? 'Aucune fiche créée' : d.annuaire == null ? 'Annuaire non chargé' : absentsAujourdhui.length ? `${absentsAujourdhui.length} absent${absentsAujourdhui.length > 1 ? 's' : ''} aujourd'hui` : 'Personne d\'absent aujourd\'hui'} />
-        {(peutValiderAbsences || peutValiderHeures) && <Chiffre label="À valider" valeur={nbValidations} aide={[d.demandes.length && `${d.demandes.length} absence${d.demandes.length > 1 ? 's' : ''}`, d.semaines.length && `${d.semaines.length} semaine${d.semaines.length > 1 ? 's' : ''}`].filter(Boolean).join(', ') || 'Rien en attente'} />}
+        {(peutValiderAbsences || peutValiderHeures) && <Chiffre label="À valider" valeur={nbValidations} aide={[aDecider.length && `${aDecider.length} absence${aDecider.length > 1 ? 's' : ''}`, d.semaines.length && `${d.semaines.length} semaine${d.semaines.length > 1 ? 's' : ''}`].filter(Boolean).join(', ') || 'Rien en attente'} />}
         <Chiffre label="Congés à venir" valeur={aVenir.length} aide="30 prochains jours" />
         <Chiffre label="Échéances" valeur={d.echeances.length} aide="dépassées ou à 60 jours" />
       </div>
@@ -149,8 +152,9 @@ export default function TableauRH({ peutValiderAbsences, peutValiderHeures, peut
                   <div className="flex-1 min-w-[12rem]">
                     <div className="font-semibold text-ui">{nomComplet(r.hr_people) || noms[r.person_id]} · {motifAbsence(r)}</div>
                     <div className="text-ui-sm text-gray-600">{fr(r.start_on)}{r.end_on !== r.start_on ? ` au ${fr(r.end_on)}` : ''} · {jours(r.days)}{r.comment ? ` · ${r.comment}` : ''}</div>
+                    {r.etapes > 1 && <div className="text-ui-sm text-gray-500">Validation {r.etape} sur {r.etapes}{r.etapeLibelle ? ` : ${r.etapeLibelle}` : ''}</div>}
                   </div>
-                  {boutons(r.approval_id, 'absence')}
+                  {r.peutDecider === false ? <span className="text-ui-sm muted">{enAttente(r)}</span> : boutons(r.approval_id, 'absence')}
                 </li>
               ))}
               {d.semaines.map((s) => (

@@ -33,10 +33,11 @@ const STATUTS_CLIENT = {
   inactif: { label: 'Inactif', cls: 'bg-gray-100 text-gray-500' },
 }
 
-// Formatage nom entreprise (majuscules)
-const formatCompanyName = (value) => {
+// Raison sociale en majuscules (0535, retour de Léandra du 03/12) : pros seulement, un particulier garde sa casse.
+// La base fait la même chose à l'enregistrement (déclencheur sur clients.name), quel que soit l'écran de saisie.
+const formatCompanyName = (value, type) => {
   if (!value) return ''
-  return value.toUpperCase()
+  return type === 'particulier' ? value : value.toUpperCase()
 }
 
 // ═══════════════════════════════════════════════════════════
@@ -444,7 +445,7 @@ export default function Clients() {
   const doCreateClient = async (formData) => {
     await createClient({
       ...formData,
-      name: formatCompanyName(formData.name),
+      name: formatCompanyName(formData.name, formData.client_type),
       contact_email: formData.email,
       contact_phone: formData.phone,
       tva: formData.vat_exempt ? null : (formData.tva || null),
@@ -463,7 +464,7 @@ export default function Clients() {
       // Modification : pas de vérif SIREN (client déjà existant)
       await updateClient(selectedClient.id, {
         ...form,
-        name: formatCompanyName(form.name),
+        name: formatCompanyName(form.name, form.client_type),
         contact_email: form.email,
         contact_phone: form.phone,
         tva: form.vat_exempt ? null : (form.tva || null),
@@ -1040,7 +1041,7 @@ export default function Clients() {
                 )}
                 <div>
                   <label htmlFor="client-nom" className="label">{form.client_type === 'particulier' ? 'Nom et prénom *' : "Nom de l'entreprise *"}</label>
-                  <input id="client-nom" className="input" value={form.name} onChange={(e) => setForm({...form, name: formatCompanyName(e.target.value)})} />
+                  <input id="client-nom" className="input" value={form.name} onChange={(e) => setForm({...form, name: formatCompanyName(e.target.value, form.client_type)})} />
                 </div>
                 
                 {form.client_type !== 'particulier' && (

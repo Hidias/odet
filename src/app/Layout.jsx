@@ -17,6 +17,7 @@ import BandeauInfo from '../core/notices/BandeauInfo'
 import { useNotices } from '../core/notices/notices'
 import { useEtatBoite } from '../core/settings/etatBoite'
 import { supabase } from '../core/supabase'
+import { chargerNotifications, estLue, marquerLues } from '../core/notificationsLecture'
 import { useBranding, brandLogo, appIcon } from '../core/branding/BrandingProvider'
 import { useUiPrefs } from '../core/branding/useUiPrefs'
 import { UI_PRESETS, DENSITIES, NAVS, RADII, LISTS, modeParDefaut, OPTIONS_ADAPTE } from '../core/branding/presets'
@@ -235,16 +236,12 @@ export default function Layout() {
   }, [fieldOnly])
 
   const loadNotifications = async () => {
-    const { data } = await supabase
-      .from('notifications')
-      .select('*')
-      .order('created_at', { ascending: false })
-      .limit(20)
+    const { data } = await chargerNotifications(20)
     setNotifications(data || [])
   }
-  const unreadCount = notifications.filter((n) => !n.read_at).length
+  const unreadCount = notifications.filter((n) => !estLue(n)).length
   const markAsRead = async (id) => {
-    await supabase.from('notifications').update({ read_at: new Date().toISOString() }).eq('id', id)
+    await marquerLues([id])
     loadNotifications()
   }
   // « Email non associé » : ne plus jamais signaler cette adresse (Paramètres > Banque et emails, adresses à ignorer)
@@ -257,15 +254,16 @@ export default function Layout() {
     if (!list.includes(addr)) list.push(addr)
     const { error } = await supabase.from('organization_settings').update({ email_sync_ignored: list.join(', ') }).eq('id', org.id)
     if (error) return toast.error(error.message)
-    const same = notifications.filter((x) => x.type === 'email_sync' && !x.read_at && String(x.metadata?.to_email || '').toLowerCase() === addr).map((x) => x.id)
-    if (same.length) await supabase.from('notifications').update({ read_at: new Date().toISOString() }).in('id', same)
+    const same = notifications.filter((x) => x.type === 'email_sync' && !estLue(x) && String(x.metadata?.to_email || '').toLowerCase() === addr).map((x) => x.id)
+    if (same.length) await marquerLues(same)
     toast.success(`${addr} ne sera plus signalée`)
     loadNotifications()
   }
   const markAllAsRead = async () => {
-    const ids = notifications.filter((n) => !n.read_at).map((n) => n.id)
+    const ids = notifications.filter((n) => !estLue(n)).map((n) => n.id)
     if (ids.length === 0) return
-    await supabase.from('notifications').update({ read_at: new Date().toISOString() }).in('id', ids)
+    const { error } = await marquerLues(ids)
+    if (error) toast.error(error.message)
     loadNotifications()
   }
 
@@ -527,16 +525,17 @@ export default function Layout() {
           <p className="p-4 text-center text-gray-500 text-ui">Aucune notification</p>
         ) : notifications.map((n) => {
           const Icon = NOTIF_ICONS[n.type] || Info
+          const nonLue = !estLue(n)
           return (
-            <div key={n.id} className={`border-b border-gray-100 ${!n.read_at ? 'bg-accent-500/5' : ''}`}>
+            <div key={n.id} className={`border-b border-gray-100 ${nonLue ? 'bg-accent-500/5' : ''}`}>
             <button type="button"
               onClick={() => { markAsRead(n.id); if (n.link) navigate(n.link); setShowNotifications(false) }}
               className="w-full text-left px-3 py-2.5 hover:bg-gray-50 flex items-start gap-3">
-              <span className={`mt-0.5 w-7 h-7 rounded-full flex items-center justify-center flex-none ${!n.read_at ? 'bg-accent-500/10 text-accent-700' : 'bg-gray-100 text-gray-500'}`}>
+              <span className={`mt-0.5 w-7 h-7 rounded-full flex items-center justify-center flex-none ${nonLue ? 'bg-accent-500/10 text-accent-700' : 'bg-gray-100 text-gray-500'}`}>
                 <Icon className="w-4 h-4" />
               </span>
               <span className="min-w-0 flex-1">
-                <span className={`block text-ui ${!n.read_at ? 'font-semibold text-gray-900' : 'text-gray-700'}`}>{n.title}</span>
+                <span className={`block text-ui ${nonLue ? 'font-semibold text-gray-900' : 'text-gray-700'}`}>{n.title}</span>
                 {n.message && <span className="block text-ui-sm text-gray-500 truncate">{n.message}</span>}
                 <span className="block text-ui-sm text-gray-400 mt-0.5">{format(new Date(n.created_at), 'd MMM à HH:mm', { locale: fr })}</span>
               </span>

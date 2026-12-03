@@ -200,6 +200,22 @@ export async function demanderAbsence({ typeId, debut, debutApresMidi, fin, finM
   }))
 }
 export const annulerAbsence = async (id) => must(await supabase.rpc('hr_absence_annuler', { p_req: id }))
+// Circuit en plusieurs étapes (0535) : étape en cours de chaque demande et décision possible pour le compte connecté.
+// Base sans 0535 (fonction absente) : rien n'est ajouté, l'écran garde son comportement d'avant (boutons affichés).
+const ETAPE_LIBELLE = { 'rh.absences.valider': 'RH', 'rh.absences.direction': 'direction' }
+export async function avecEtapes(demandes) {
+  const ids = [...new Set((demandes || []).map((r) => r.approval_id).filter(Boolean))]
+  if (!ids.length) return demandes || []
+  const { data, error } = await supabase.rpc('approval_mes_decisions', { p_ids: ids })
+  if (error) return demandes || []
+  const parId = Object.fromEntries((data || []).map((x) => [x.id, x]))
+  return (demandes || []).map((r) => {
+    const x = parId[r.approval_id]
+    return x ? { ...r, etape: x.etape, etapes: x.etapes, etapeLibelle: ETAPE_LIBELLE[x.droit] || '', peutDecider: x.peut_decider } : r
+  })
+}
+// Demande visible mais pas à valider par ce compte à cette étape (0535) : à qui elle est
+export const enAttente = (r) => (r.etapeLibelle ? `En attente de la ${r.etapeLibelle}` : 'En attente d\'une autre personne')
 export const deciderAbsence = async (approvalId, decision, motif) => must(await supabase.rpc('approval_decide', { p_request: approvalId, p_decision: decision, p_comment: motif || null }))
 export async function ajusterSolde({ personId, typeId, kind, days, note, periodLabel }) {
   must(await supabase.from('hr_leave_ledger').insert({ person_id: personId, type_id: typeId, kind, days: Number(days), note: note || null, period_label: periodLabel || null }))

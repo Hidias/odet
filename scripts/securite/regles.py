@@ -1344,6 +1344,12 @@ _SIG_ECR = "(profile_id = (select auth.uid()) and company_id in (select app.visi
 tdx('0534', 'user_signatures', sel=f"({_SIG_MOI} or {_RH_GER} or company_id in {societes('formation.sessions.creer')})",
     ins=_SIG_ECR, upd=_SIG_ECR, dele=_SIG_MOI)
 
+# Lecture des notifications par compte (0535, 03/12) : chacun lit et écrit ses propres lectures ; une lecture ne se
+# pose que sur une notification que le compte voit (règles de notifications appliquées dans la sous-requête).
+_LU_MOI = "profile_id = (select auth.uid())"
+_LU_ECR = "(profile_id = (select auth.uid()) and notification_id in (select n.id from public.notifications n))"
+tdx('0535', 'notification_reads', sel=_LU_MOI, ins=_LU_ECR, upd=_LU_ECR, dele=_LU_MOI)
+
 # EPI remis au personnel (0394, liste unique A5) : lus par la RH et par la personne elle-même, remis et modifiés par
 # qui gère les dossiers du personnel ; la sortie du stock se fait par la base à la remise.
 tdx('0394', 'hr_ppe_handovers', sel=f"({_RH_DOS} or {_RH_MOI})", ins=_RH_GER, upd=_RH_GER, dele=_RH_GER)

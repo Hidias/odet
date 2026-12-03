@@ -1,4 +1,5 @@
 import { pluriel } from '../../core/genre'
+import { chargerNotifications, estLue } from '../../core/notificationsLecture'
 import { apiFetch } from '../../core/api'
 import { estAVenir, stagiairesPresents, pipelineDevis, tauxConversion, etatBpf, froidARappeler, cleStagiaire } from './lib/accueil'
 import { etatRelanceDevis, todayStr } from '../prospection/components/suivi/suiviUtils'
@@ -200,7 +201,7 @@ export default function Dashboard() {
       // A10 : rappels en attente, en retard compris (un nouvel appel au même client clôt les anciens, 0488)
       supabase.from('prospect_calls').select('*, clients(name)').eq('needs_callback', true).not('callback_date', 'is', null).order('callback_date').order('callback_time').limit(20),
       supabase.from('quotes').select('*, clients!quotes_client_id_fkey(name), quote_items(total_ht, accepted)').order('created_at', { ascending: false }).limit(50),
-      supabase.from('notifications').select('*').order('created_at', { ascending: false }).limit(20),
+      chargerNotifications(20),
       //  TABLE CORRECTE: trainee_evaluations (la vraie table des évals à chaud)
       fetchAll(() => supabase.from('trainee_evaluations').select('session_id, trainee_id, q_org_documents, q_org_accueil, q_org_locaux, q_org_materiel, q_contenu_organisation, q_contenu_supports, q_contenu_duree, q_contenu_programme, q_formateur_pedagogie, q_formateur_expertise, q_formateur_progression, q_formateur_moyens, q_global_adequation, q_global_competences, would_recommend, questionnaire_submitted, submitted_at')),
       fetchAll(() => supabase.from('sst_certifications').select('id, session_id, trainee_id, formation_type, candidat_certifie, date_certification, created_at')),
@@ -949,8 +950,8 @@ export default function Dashboard() {
       case 'recent_messages':
         return dashData.notifications.length === 0 ? <p className="text-gray-400 text-ui py-4 text-center">Aucun message</p> : (
           <div className="space-y-2 max-h-48 overflow-y-auto">{dashData.notifications.slice(0, 8).map(n => (
-            <div key={n.id} className={`p-2 rounded-ui-sm border text-ui ${n.read_at ? 'bg-white border-gray-100' : 'bg-gray-50 border-gray-200'}`}>
-              <p className={`truncate ${n.read_at ? 'text-gray-600' : 'font-medium text-gray-900'}`}>{n.title}</p>
+            <div key={n.id} className={`p-2 rounded-ui-sm border text-ui ${estLue(n) ? 'bg-white border-gray-100' : 'bg-gray-50 border-gray-200'}`}>
+              <p className={`truncate ${estLue(n) ? 'text-gray-600' : 'font-medium text-gray-900'}`}>{n.title}</p>
               <p className="text-ui-sm text-gray-400 mt-0.5">{format(new Date(n.created_at), 'd MMM HH:mm', { locale: fr })}</p>
             </div>
           ))}</div>
