@@ -65,7 +65,8 @@ export function drawHeaderBand(doc, ORG, { ref = null, docLabel = '' } = {}) {
   const M = PAGE_MARGIN
   const t = ORG.theme
   if (ORG.logo_base64) {
-    try { drawLogoFitted(doc, ORG.logo_base64, M, 10, 42, 16) } catch { /* logo illisible : on continue sans */ }
+    // Logo agrandi sur les devis et factures (ORG.logoGrand, retour de Léandra du 16/11), toujours au-dessus du filet
+    try { if (ORG.logoGrand) drawLogoFitted(doc, ORG.logo_base64, M, 8.5, 58, 19.5); else drawLogoFitted(doc, ORG.logo_base64, M, 10, 42, 16) } catch { /* logo illisible : on continue sans */ }
   } else {
     setF(doc, 'bold'); doc.setFontSize(13); doc.setTextColor(...t.primary)
     doc.text(ORG.name || '', M, 20)
@@ -123,8 +124,17 @@ export function drawFooter(doc, ORG, docCode, pageNum = null, totalPages = null)
   setF(doc, 'normal'); doc.setFontSize(6.5); doc.setTextColor(...t.muted)
   const l1 = ligneIdentiteLegale(ORG)
   const l2 = [ORG.siret ? `SIRET ${ORG.siret}` : '', ORG.naf ? `NAF ${ORG.naf}` : '', ORG.tva ? `TVA ${ORG.tva}` : '', ligneNda(ORG, { complet: true })].filter(Boolean).join('  ·  ')
-  doc.text(l1, M, ph - 11.5)
-  doc.text(l2, M, ph - 8)
+  // Petit logo à gauche du pied (ORG.logoPied : devis et factures, retour de Léandra du 16/11), seulement si les deux
+  // lignes d'identité tiennent encore à côté sans toucher le code du document et le numéro de page
+  let xT = M
+  if (ORG.logoPied && ORG.logo_base64) {
+    const place = pw - 2 * M - 34 - 19
+    if (Math.max(doc.getTextWidth(l1 || ''), doc.getTextWidth(l2 || '')) <= place) {
+      try { drawLogoFitted(doc, ORG.logo_base64, M, ph - 14.6, 16, 7.6); xT = M + 19 } catch { /* logo illisible : pied sans logo */ }
+    }
+  }
+  doc.text(l1, xT, ph - 11.5)
+  doc.text(l2, xT, ph - 8)
   doc.text(`${ORG.doc_prefix ? ORG.doc_prefix + '-' : ''}${docCode}-${APP_VERSION}`, pw - M, ph - 8, { align: 'right' })
   if (pageNum) doc.text(totalPages ? `Page ${pageNum} / ${totalPages}` : `Page ${pageNum}`, pw - M, ph - 11.5, { align: 'right' })
   doc.setTextColor(...t.text)

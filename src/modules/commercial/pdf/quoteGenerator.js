@@ -35,15 +35,27 @@ async function orgFor(orgSettings) {
 }
 
 // Totaux : même calcul que l'écran du devis (quoteTotals) et que les factures ; lignes exonérées à 0 %
-function totalsFor(quote, items, regime) {
+// HT seul (demande de Hubert du 16/11, réglage Paramètres › Devis) : devis à un professionnel sans total TTC. Jamais pour
+// un particulier : un devis remis à un consommateur porte la somme à payer HT et TTC (DGCCRF, fiche « Devis obligatoire »)
+export function devisHtSeul(textes, client) {
+  return textes?.ht_seul_pros === 'oui' && client?.client_type !== 'particulier'
+}
+
+function totalsFor(quote, items, regime, htSeul = false) {
   const rate = (quote.tva_rate === null || quote.tva_rate === undefined || quote.tva_rate === '') ? 20 : (parseFloat(quote.tva_rate) || 0)
   const tvaOn = quote.tva_applicable !== false && !regime.franchise
   const dp = parseFloat(quote.discount_percent) || 0
   const t = calcTotals(items, dp, rate, tvaOn)
-  const rows = [{ label: 'Total HT', value: fmtEuro(t.subtotalHt) }]
+  const rows = [{ label: 'Total HT', value: fmtEuro(t.subtotalHt), grand: htSeul && dp <= 0 }]
   if (dp > 0) {
-    rows.push({ label: (quote.discount_label || 'Remise') + ' (' + fmtRate(dp) + ')', value: '-' + fmtEuro(t.discountAmount), muted: true })
-    rows.push({ label: 'Total net HT', value: fmtEuro(t.totalHt), bold: true })
+    rows.push({ label: (quote.discount_label || 'Remise') + ' (' + fmtRate(dp) + ')', value: '-' + fmtEuro(t.discountAmount), remise: true })
+    rows.push({ label: 'Total net HT', value: fmtEuro(t.totalHt), bold: true, grand: htSeul })
+  }
+  if (htSeul) {
+    // Taux rappelé sans montant : la TVA s'ajoute à la facture
+    const toutesExo = items.length > 0 && items.every((it) => it.vat_regime === 'exonere')
+    rows.push({ label: 'TVA', value: !tvaOn ? 'non applicable' : toutesExo ? 'exonérée' : 'en sus (' + fmtRate(rate) + ')', muted: true })
+    return rows
   }
   const toutesExonerees = items.length > 0 && items.every((it) => it.vat_regime === 'exonere')
   if (!tvaOn) rows.push({ label: 'TVA', value: 'non applicable', muted: true })
@@ -155,7 +167,7 @@ async function buildQuoteDoc(quote, items, client, contact, options, partial) {
     rows: items.map((it) => itemRow(Number(it.eco_ht) > 0
       ? { ...it, description_detail: [it.description_detail, `Dont éco-participation : ${fmtEuro(it.eco_ht)} HT l'unité`].filter(Boolean).join('\n') }
       : it, { signe: true, tvaOn: quote.tva_applicable !== false && !regime.franchise, taux: (quote.tva_rate === null || quote.tva_rate === undefined || quote.tva_rate === '') ? 20 : (parseFloat(quote.tva_rate) || 0) })),
-    totals: totalsFor(quote, items, regime),
+    totals: totalsFor(quote, items, regime, devisHtSeul(P.md?.textes, client)),
     notes: quote.notes || null,
     signature: {
       label: 'Bon pour accord du client',
