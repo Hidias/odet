@@ -10,7 +10,7 @@ on:
 
 permissions:
   contents: read
-  pull-requests: read
+  pull-requests: write
 
 concurrency:
   group: conformite-${{ github.event.pull_request.number }}
@@ -32,6 +32,13 @@ jobs:
           PR_TEXTE: ${{ github.event.pull_request.body }}
           PR_NUMERO: ${{ github.event.pull_request.number }}
         run: |
+          PROPRE="$(python3 -I scripts/qualite/pr_conforme.py --sans-pied)"
+          AVANT="$(printf '%s' "$PR_TEXTE")"
+          if [ "$PROPRE" != "$AVANT" ]; then
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMERO" -f body="$PROPRE" --silent
+            echo "Pied automatique retiré de la description." | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
+          export PR_TEXTE="$PROPRE"
           COMMITS="$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMERO/commits?per_page=100")"
           export COMMITS
           python3 -I scripts/qualite/pr_conforme.py | tee -a "$GITHUB_STEP_SUMMARY"
