@@ -1338,9 +1338,11 @@ tdx('0386', 'assignment_overrides', sel=f"(company_id in {societes('intervention
 
 # Signatures enregistrées (0387) : chacun écrit la sienne ; lues par la RH (titres) et par qui gère les sessions
 # (certificats, attestations) pour être posées sur les documents.
+# 0534 (03/12) : l'écriture contrôle aussi la société (une société dont le compte est membre), plus seulement le compte.
 _SIG_MOI = "profile_id = (select auth.uid())"
-tdx('0387', 'user_signatures', sel=f"({_SIG_MOI} or {_RH_GER} or company_id in {societes('formation.sessions.creer')})",
-    ins=_SIG_MOI, upd=_SIG_MOI, dele=_SIG_MOI)
+_SIG_ECR = "(profile_id = (select auth.uid()) and company_id in (select app.visible_companies()))"
+tdx('0534', 'user_signatures', sel=f"({_SIG_MOI} or {_RH_GER} or company_id in {societes('formation.sessions.creer')})",
+    ins=_SIG_ECR, upd=_SIG_ECR, dele=_SIG_MOI)
 
 # EPI remis au personnel (0394, liste unique A5) : lus par la RH et par la personne elle-même, remis et modifiés par
 # qui gère les dossiers du personnel ; la sortie du stock se fait par la base à la remise.
