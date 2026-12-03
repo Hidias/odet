@@ -3,6 +3,7 @@
 // Mode « exigences » (0391) : même tableau pour un référentiel importé (APSAD…), avec ses chapitres et ses preuves.
 
 import { useEffect, useMemo, useState } from 'react'
+import { retirerAvecAnnulation } from '../../../ui/retirerAvecAnnulation'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import toast from 'react-hot-toast'
 import { ChevronLeft, ChevronRight, ExternalLink, Loader2, Plus, Trash2, Upload, Check, X } from 'lucide-react'
@@ -47,6 +48,7 @@ function ProofForm({ number, refCode, onDone }) {
 
 function Detail({ ind, refCode, canWrite, onChanged, onBack, mots = MOTS_QUALIOPI }) {
   const [adding, setAdding] = useState(false)
+  const [masques, setMasques] = useState(() => new Set()) // preuves retirées en attente d'effacement (corbeille instantanée)
   const [na, setNa] = useState({ on: ind.status === 'non_applicable', reason: ind.naReason || '' })
   useEffect(() => { setNa({ on: ind.status === 'non_applicable', reason: ind.naReason || '' }); setAdding(false) }, [ind.number, ind.status, ind.naReason])
 
@@ -62,7 +64,14 @@ function Detail({ ind, refCode, canWrite, onChanged, onBack, mots = MOTS_QUALIOP
   }
   const delProof = async (p) => {
     if (!await confirmer(confirmationRetraitPreuve(p))) return
-    try { await removeProof(p); onChanged() } catch (e) { toast.error(e.message) }
+    // Corbeille instantanée (cadre de H du 03/12) : masquée tout de suite, « Remettre » quelques secondes, retrait réel ensuite
+    const montrer = () => setMasques((m) => { const n = new Set(m); n.delete(p.id); return n })
+    setMasques((m) => new Set(m).add(p.id))
+    retirerAvecAnnulation({
+      libelle: p.label,
+      remettre: montrer,
+      apres: async () => { try { await removeProof(p); onChanged() } catch (e) { toast.error(e.message) } montrer() },
+    })
   }
 
   return (
@@ -122,7 +131,7 @@ function Detail({ ind, refCode, canWrite, onChanged, onBack, mots = MOTS_QUALIOP
           {canWrite && !adding && <button type="button" className="btn btn-secondary btn-sm" onClick={() => setAdding(true)}><Plus className="w-4 h-4" />Ajouter une preuve</button>}
         </div>
         {!ind.manual.length && !adding && <p className="text-ui-sm muted">Aucune. Un fichier ou un lien, avec une phrase pour l'auditeur.</p>}
-        {ind.manual.map((p) => (
+        {ind.manual.filter((p) => !masques.has(p.id)).map((p) => (
           <div key={p.id} className="flex items-start gap-2 text-ui py-1">
             <div className="flex-1 min-w-0">
               <button type="button" className="font-semibold underline text-left" onClick={() => openProof(p)} disabled={!p.file_path && !p.url}>{p.label}</button>

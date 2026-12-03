@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react'
+import { retirerAvecAnnulation } from '../../../ui/retirerAvecAnnulation'
 import { supabase } from '../../../core/supabase'
 import { enregistrer, estAucuneLigne } from '../../../core/enregistrer'
 import { FileCheck, Printer, Download, Save, AlertCircle, CheckCircle, Calendar, Eraser, Upload, Eye, Trash2, Paperclip } from 'lucide-react'
@@ -360,14 +361,18 @@ export default function SessionNeedsAnalysis({ session, organization }) {
   const handleDeleteScan = async () => {
     if (!scanDoc) return
     if (!await confirmer('Supprimer ce scan ?')) return
-    try {
-      await supabase.storage.from('documents').remove([scanDoc.file_path])
-      await supabase.from('session_documents').delete().eq('id', scanDoc.id)
-      setScanDoc(null)
-      toast.success('Scan supprimé')
-    } catch (err) {
-      toast.error('Erreur suppression')
-    }
+    // Corbeille instantanée (cadre de H du 03/12) : retiré tout de suite, « Remettre » quelques secondes, effacement réel ensuite
+    const scan = scanDoc
+    setScanDoc(null)
+    retirerAvecAnnulation({
+      libelle: scan.file_name || 'Scan',
+      remettre: () => setScanDoc(prev => prev || scan),
+      apres: async () => {
+        const { error } = await supabase.from('session_documents').delete().eq('id', scan.id)
+        if (error) { toast.error('Le scan n\'a pas pu être supprimé : il est remis.'); setScanDoc(prev => prev || scan); return }
+        await supabase.storage.from('documents').remove([scan.file_path])
+      },
+    })
   }
 
   if (loading) {

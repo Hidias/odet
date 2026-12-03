@@ -1,4 +1,5 @@
 import { money } from '../../../core/utils'
+import { retirerAvecAnnulation } from '../../../ui/retirerAvecAnnulation'
 import { toneStyle } from '../../../ui/StatusBadge'
 import { apiFetch } from '../../../core/api'
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react'
@@ -1370,7 +1371,10 @@ function prepareFileForAI(file) {
 // ════════════════════════════════════════
 // RELEVÉS BANCAIRES - dépôt PDF + contrôle de cohérence
 // ════════════════════════════════════════
-function RelevesTab({ statements, transactions, loadAll, organization }) {
+function RelevesTab({ statements: tousReleves, transactions, loadAll, organization }) {
+  // Relevés retirés en attente d'effacement (corbeille instantanée) : masqués de l'historique
+  const [masques, setMasques] = useState(() => new Set())
+  const statements = (tousReleves || []).filter((st) => !masques.has(st.id))
   const [uploading, setUploading] = useState(false)
   const [draft, setDraft] = useState(null)        // résultat d'extraction en attente de validation
   const [draftFile, setDraftFile] = useState(null)
@@ -1527,13 +1531,22 @@ function RelevesTab({ statements, transactions, loadAll, organization }) {
     }
   }
 
+  // Corbeille instantanée (cadre de H du 03/12) : retiré tout de suite, « Remettre » quelques secondes, effacement réel ensuite
   async function deleteStatement(st) {
     if (!await confirmer(`Supprimer le relevé du ${fmtDateFR(st.period_end)} ?`)) return
-    await supabase.storage.from('bank-statements').remove([st.file_path])
-    const { error } = await enregistrer(supabase.from('bank_statements').delete().eq('id', st.id))
-    if (error) { toast.error(error.message); loadAll(); return }
-    toast.success('Relevé supprimé')
-    loadAll()
+    const montrer = () => setMasques((m) => { const n = new Set(m); n.delete(st.id); return n })
+    setMasques((m) => new Set(m).add(st.id))
+    retirerAvecAnnulation({
+      libelle: `Relevé du ${fmtDateFR(st.period_end)}`,
+      remettre: montrer,
+      apres: async () => {
+        // Fiche d'abord : si la base refuse, le fichier reste en place
+        const { error } = await enregistrer(supabase.from('bank_statements').delete().eq('id', st.id))
+        if (error) toast.error(error.message)
+        else await supabase.storage.from('bank-statements').remove([st.file_path])
+        await loadAll(); montrer()
+      },
+    })
   }
 
   const setD = (k, v) => setDraft(d => ({ ...d, [k]: v }))

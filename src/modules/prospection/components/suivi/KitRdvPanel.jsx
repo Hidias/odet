@@ -5,6 +5,7 @@
 // ════════════════════════════════════════════════════════════════
 
 import { useEffect, useRef, useState } from 'react'
+import { retirerAvecAnnulation } from '../../../../ui/retirerAvecAnnulation'
 import { Download, Upload, Loader2, Archive, RotateCcw, Trash2, FolderDown } from 'lucide-react'
 import toast from 'react-hot-toast'
 import JSZip from 'jszip'
@@ -116,13 +117,20 @@ export default function KitRdvPanel({ author }) {
     load()
   }
 
+  // Corbeille instantanée (cadre de H du 03/12) : retiré tout de suite, « Remettre » quelques secondes, effacement réel ensuite
   const remove = async (doc) => {
     if (!await confirmer(`Supprimer définitivement « ${doc.title} » ?`)) return
-    const { error } = await enregistrer(supabase.from('rdv_kit_documents').delete().eq('id', doc.id))
-    if (error) { toast.error('Suppression impossible'); return }
-    await supabase.storage.from(BUCKET).remove([doc.file_path])
-    toast.success('Document supprimé')
-    load()
+    setDocs(prev => prev.filter(d => d.id !== doc.id))
+    retirerAvecAnnulation({
+      libelle: doc.title,
+      remettre: () => load(),
+      apres: async () => {
+        const { error } = await enregistrer(supabase.from('rdv_kit_documents').delete().eq('id', doc.id))
+        if (error) { toast.error('Suppression impossible'); load(); return }
+        await supabase.storage.from(BUCKET).remove([doc.file_path])
+        load()
+      },
+    })
   }
 
   const visible = docs.filter(d => showArchived || d.is_active)

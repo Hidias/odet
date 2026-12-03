@@ -46,6 +46,13 @@ import { FILTRE_EQUIPE } from '../../../core/org/currentOrg'
 const fr = (d) => (d ? new Date(`${String(d).slice(0, 10)}T12:00:00`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' }) : '')
 const euros = (n) => Number(n || 0).toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' })
 
+// Mois en cours en toutes lettres (« Décembre 2026 ») : période proposée par défaut pour un ajustement de solde
+// (retour de Léandra eb409585 : le champ proposait « Octobre 2026 » écrit en dur)
+export function moisEnCours(d = new Date()) {
+  const m = d.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric', timeZone: 'Europe/Paris' })
+  return m.charAt(0).toUpperCase() + m.slice(1)
+}
+
 function Champ({ label, children, className = '' }) {
   return <label className={`block ${className}`}><span className="label">{label}</span>{children}</label>
 }
@@ -423,7 +430,7 @@ function SoldesFiche({ personId, peutGerer }) {
         {peutGerer && (
           <div className="flex gap-2">
             <button type="button" className="btn btn-secondary btn-sm" onClick={() => setSaisie(true)}>Saisir une absence</button>
-            {avecSolde.length > 0 && <button type="button" className="btn btn-ghost btn-sm" onClick={() => setAjust({ typeId: avecSolde[0].id, kind: 'acquisition', days: '', note: '', periodLabel: '' })}>Ajuster un solde</button>}
+            {avecSolde.length > 0 && <button type="button" className="btn btn-ghost btn-sm" onClick={() => setAjust({ typeId: avecSolde[0].id, kind: 'acquisition', days: '', note: moisEnCours(), periodLabel: '' })}>Ajuster un solde</button>}
           </div>
         )}
       </div>
@@ -438,7 +445,7 @@ function SoldesFiche({ personId, peutGerer }) {
           <Champ label="Type"><select className="select" value={ajust.typeId} onChange={(e) => setAjust({ ...ajust, typeId: e.target.value })}>{avecSolde.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}</select></Champ>
           <Champ label="Mouvement"><select className="select" value={ajust.kind} onChange={(e) => setAjust({ ...ajust, kind: e.target.value })}><option value="acquisition">Acquisition</option><option value="report">Report</option><option value="ajustement">Ajustement</option></select></Champ>
           <Champ label="Jours (+ ou −)"><input className="input" required inputMode="decimal" value={ajust.days} onChange={(e) => setAjust({ ...ajust, days: e.target.value.replace(',', '.') })} /></Champ>
-          <Champ label="Période ou note"><input className="input" value={ajust.note} onChange={(e) => setAjust({ ...ajust, note: e.target.value })} placeholder="Octobre 2026" /></Champ>
+          <Champ label="Période ou note"><input className="input" value={ajust.note} onChange={(e) => setAjust({ ...ajust, note: e.target.value })} placeholder={moisEnCours()} /></Champ>
           <div className="flex gap-1"><button type="submit" className="btn btn-primary btn-sm">Enregistrer</button><button type="button" className="btn btn-ghost btn-sm" onClick={() => setAjust(null)}>Annuler</button></div>
         </form>
       )}
