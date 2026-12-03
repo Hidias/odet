@@ -58,6 +58,10 @@ create temp table etat_essai_avant as select * from etat_essai;
 -- 2. handle_new_user : un compte Auth créé sans rôle (ex. depuis le tableau de bord Supabase) recevait « gestionnaire ».
 --    Désormais « membre » (Sans profil de base : aucun droit tant qu'aucun profil n'est attribué). Toutes les créations
 --    de l'outil (invitation, espace entreprise, comptes extérieurs) passent déjà un rôle : aucun changement pour elles.
+-- 3. Bucket « media » : la règle de lecture odet_public_lire ouvrait la liste des fichiers à anon (n'importe qui avec la
+--    clé publique pouvait lister media/branding/, dont la signature du dirigeant). Les fichiers d'un bucket public restent
+--    servis par leur adresse publique sans cette règle (logo, publications) ; la liste est réservée aux comptes connectés
+--    (l'envoi avec remplacement en a besoin). Aucun écran ne liste ce bucket.
 -- Migration idempotente. Retour arrière : supabase/rollback/0534_signatures_societe_role_par_defaut_retour.sql
 
 -- Règles d'accès (générées par scripts/securite/regles.py, build_suite('0534'))
@@ -136,6 +140,10 @@ begin
   return new;
 end $function$;
 
+drop policy if exists odet_public_lire on storage.objects;
+create policy odet_public_lire on storage.objects for select to authenticated
+  using (bucket_id = 'media');
+
 -- ===== supabase/rollback/0534_signatures_societe_role_par_defaut_retour.sql =====
 -- Retour arrière de 0534 : règles de user_signatures de 0387 et rôle « gestionnaire » par défaut (définition de 0004).
 
@@ -212,6 +220,10 @@ begin
   on conflict (id) do nothing;
   return new;
 end $function$;
+
+drop policy if exists odet_public_lire on storage.objects;
+create policy odet_public_lire on storage.objects for select to anon, authenticated
+  using (bucket_id = 'media');
 
 do $verif$
 declare

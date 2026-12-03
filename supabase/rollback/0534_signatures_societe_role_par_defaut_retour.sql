@@ -73,3 +73,7 @@ begin
   on conflict (id) do nothing;
   return new;
 end $function$;
+
+drop policy if exists odet_public_lire on storage.objects;
+create policy odet_public_lire on storage.objects for select to anon, authenticated
+  using (bucket_id = 'media');

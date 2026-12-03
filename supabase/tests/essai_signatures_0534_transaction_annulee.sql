@@ -11,6 +11,10 @@ select set_config('lock_timeout', '5s', true), set_config('statement_timeout', '
 -- 2. handle_new_user : un compte Auth créé sans rôle (ex. depuis le tableau de bord Supabase) recevait « gestionnaire ».
 --    Désormais « membre » (Sans profil de base : aucun droit tant qu'aucun profil n'est attribué). Toutes les créations
 --    de l'outil (invitation, espace entreprise, comptes extérieurs) passent déjà un rôle : aucun changement pour elles.
+-- 3. Bucket « media » : la règle de lecture odet_public_lire ouvrait la liste des fichiers à anon (n'importe qui avec la
+--    clé publique pouvait lister media/branding/, dont la signature du dirigeant). Les fichiers d'un bucket public restent
+--    servis par leur adresse publique sans cette règle (logo, publications) ; la liste est réservée aux comptes connectés
+--    (l'envoi avec remplacement en a besoin). Aucun écran ne liste ce bucket.
 -- Migration idempotente. Retour arrière : supabase/rollback/0534_signatures_societe_role_par_defaut_retour.sql
 
 -- Règles d'accès (générées par scripts/securite/regles.py, build_suite('0534'))
@@ -89,12 +93,16 @@ begin
   return new;
 end $function$;
 
+drop policy if exists odet_public_lire on storage.objects;
+create policy odet_public_lire on storage.objects for select to authenticated
+  using (bucket_id = 'media');
+
 -- ===== essai propre supabase/tests/signatures_role_0534.sql (point de sauvegarde, annulé s'il passe ; s'il échoue, tout s'arrête) =====
 savepoint essai_propre;
 
 set local client_min_messages = warning;
 do $$
-declare v_prof uuid; v_autre uuid; v_refus boolean := false; v_role text; v_uid uuid := gen_random_uuid();
+declare v_prof uuid; v_autre uuid; v_refus boolean := false; v_role text; v_uid uuid := gen_random_uuid(); v_n int;
 begin
   select m.profile_id into v_prof from public.company_members m join public.profiles p on p.id = m.profile_id
    where m.is_active and p.is_active and p.role <> 'superadmin' and m.company_id = app.company_default()
@@ -115,6 +123,11 @@ begin
   values (v_uid, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'essai-0534@invalid.test', '{}'::jsonb, now(), now());
   select role into v_role from public.profiles where id = v_uid;
   if v_role is distinct from 'membre' then raise exception '2. compte sans rôle créé en % au lieu de membre', coalesce(v_role, 'aucun'); end if;
+
+  execute 'set local role anon';
+  select count(*) into v_n from storage.objects where bucket_id = 'media';
+  execute 'reset role';
+  if v_n > 0 then raise exception '3. anon voit % fichier(s) du bucket media', v_n; end if;
 end $$;
 select 'ESSAI PROPRE VERT : supabase/tests/signatures_role_0534.sql' as resultat;
 rollback to savepoint essai_propre;
