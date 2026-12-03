@@ -99,9 +99,22 @@ jobs:
       - name: Cas fictifs
         run: node scripts/facturx/cas.mjs "$RUNNER_TEMP/facturx"
 
+      # Outil gardé en cache : Maven Central refuse parfois le téléchargement (HTTP 429, trop de demandes)
+      - name: Cache de Mustang
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/mustang
+          key: mustang-${{ env.MUSTANG_VERSION }}
+
       - name: Validation Mustang
         run: |
-          curl -sSfL -o "$RUNNER_TEMP/mustang.jar" "https://repo1.maven.org/maven2/org/mustangproject/Mustang-CLI/$MUSTANG_VERSION/Mustang-CLI-$MUSTANG_VERSION.jar"
+          jar="$HOME/.cache/mustang/Mustang-CLI-$MUSTANG_VERSION.jar"
+          if [ ! -s "$jar" ]; then
+            mkdir -p "$(dirname "$jar")"
+            curl -sSfL --retry 5 --retry-all-errors --retry-delay 15 -o "$jar.part" "https://repo1.maven.org/maven2/org/mustangproject/Mustang-CLI/$MUSTANG_VERSION/Mustang-CLI-$MUSTANG_VERSION.jar"
+            mv "$jar.part" "$jar"
+          fi
+          cp "$jar" "$RUNNER_TEMP/mustang.jar"
           echsec=0
           for f in "$RUNNER_TEMP"/facturx/*.xml; do
             r=$(java -jar "$RUNNER_TEMP/mustang.jar" --action validate --source "$f" --disable-file-logging 2>/dev/null | grep -oE 'status="(valid|invalid)"' | tail -1)
