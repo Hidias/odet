@@ -59,7 +59,7 @@ ${currentBody}`
 
     if (!response.ok) {
       const errData = await response.json().catch(() => ({}))
-      throw new Error(errData.error?.message || 'Erreur API Anthropic')
+      throw new Error(errData.error?.message || 'Erreur du service d\'IA')
     }
 
     const data = await response.json()

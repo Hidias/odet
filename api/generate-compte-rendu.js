@@ -2,7 +2,7 @@ import { requireRight, getAdminClient, SALES } from './_lib/auth.js'
 import { loadOrgProfile, orgIdentityBlock, addressRule } from './_lib/orgProfile.js'
 import { withErrorLog } from './_lib/errors.js'
 // api/generate-compte-rendu.js
-// Génère le compte-rendu via l'API Claude (côté serveur pour éviter CORS)
+// Génère le compte-rendu via l'API du service d'IA (côté serveur pour éviter CORS)
 
 async function handler(req, res) {
   const ctx = await requireRight(req, res, 'commercial.prospection.gerer', SALES, SALES)
@@ -64,7 +64,7 @@ STRUCTURE MAIL :
 
 GÉNÈRE 3 OBJETS puis 1 MAIL COMPLET (sans signature)`
 
-    // Appeler l'API Claude
+    // Appeler le service d'IA
     const response = await fetch('https://api.anthropic.com/v1/messages', {
       method: 'POST',
       headers: {
@@ -85,7 +85,7 @@ GÉNÈRE 3 OBJETS puis 1 MAIL COMPLET (sans signature)`
 
     if (!response.ok) {
       const error = await response.json()
-      throw new Error(error.error?.message || 'Erreur API Claude')
+      throw new Error(error.error?.message || 'Erreur du service d\'IA')
     }
 
     const data = await response.json()

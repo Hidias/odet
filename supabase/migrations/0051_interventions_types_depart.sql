@@ -1,7 +1,7 @@
 -- 0051_interventions_types_depart.sql : jeu de départ des types de matériel et des pièces du module Interventions.
 -- Valeurs proposées à partir des textes et normes (source indiquée sur chaque type), toutes « à confirmer » :
 -- l'organisme les valide ou les corrige dans Interventions > Réglages. Insérées une seule fois (table vide).
--- Recherche du 12/10/2026 : claude/odet-interventions-reglementation-2026-10.md (projet).
+-- Recherche du 12/10/2026 : odet-interventions-reglementation-2026-10.md (projet).
 
 insert into public.itv_equipment_types (name, family, verification_months, operations, lifespan_years, defects, fields, source_note, sort_order)
 select * from (values

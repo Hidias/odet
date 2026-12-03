@@ -1,6 +1,6 @@
 -- 0370_droits_tables.sql : droits composés par société (chantier C1b), tables.
 --
--- Modèle (spec claude/odet-droits-composes.md, § 3) :
+-- Modèle (spec odet-droits-composes.md, § 3) :
 --   * permissions : catalogue des droits élémentaires (plateforme ; rempli par 0372, généré) ;
 --   * permission_profiles : profils de droits ; company_id vide = modèle de plateforme (superadmin, admin, direction,
 --     gestionnaire, formateur, commercial, technicien, comptable, comptable externe, RH, salarié, lecture, écran,

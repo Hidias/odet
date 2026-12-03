@@ -126,7 +126,7 @@ async function handler(req, res) {
 
     if (!upstream.ok) {
       const detail = await upstream.text()
-      console.error('parse-bank-statement — erreur Anthropic:', upstream.status, detail)
+      console.error('parse-bank-statement — erreur service IA:', upstream.status, detail)
       return res.status(502).json({
         error: "Lecture automatique indisponible. Saisissez les soldes manuellement.",
         arithmetic_ok: false,

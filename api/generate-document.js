@@ -2,7 +2,7 @@ import { requireRole, getAdminClient, MANAGERS } from './_lib/auth.js'
 import { loadOrgProfile, orgIdentityBlock } from './_lib/orgProfile.js'
 import { withErrorLog } from './_lib/errors.js'
 // api/generate-document.js
-// Génère ou reformule du texte pour les courriers officiels via Claude
+// Génère ou reformule du texte pour les courriers officiels via le service d'IA
 
 async function handler(req, res) {
   const ctx = await requireRole(req, res, [...MANAGERS, 'formateur', 'commercial'])
@@ -81,7 +81,7 @@ Renvoie uniquement le texte enrichi.`
 
     if (!response.ok) {
       const error = await response.json()
-      throw new Error(error.error?.message || 'Erreur API Claude')
+      throw new Error(error.error?.message || 'Erreur du service d\'IA')
     }
 
     const data = await response.json()

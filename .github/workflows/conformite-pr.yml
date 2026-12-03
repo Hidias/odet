@@ -1,0 +1,44 @@
+# Conformité d'une pull request (règles de H) : commits au nom de Hidias sans trace de l'outil de développement,
+# et une section « Quoi de neuf » ou « Avancées techniques » dans la description. Relancé quand la description change.
+# Croix rouge = corriger avant de fusionner (détail : scripts/qualite/pr_conforme.py).
+
+name: Conformité PR
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: conformite-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  conformite:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts/qualite
+
+      - name: Commits et description
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_TEXTE: ${{ github.event.pull_request.body }}
+          PR_NUMERO: ${{ github.event.pull_request.number }}
+        run: |
+          PROPRE="$(python3 -I scripts/qualite/pr_conforme.py --sans-pied)"
+          AVANT="$(printf '%s' "$PR_TEXTE")"
+          if [ "$PROPRE" != "$AVANT" ]; then
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMERO" -f body="$PROPRE" --silent
+            echo "Pied automatique retiré de la description." | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
+          export PR_TEXTE="$PROPRE"
+          COMMITS="$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMERO/commits?per_page=100")"
+          export COMMITS
+          python3 -I scripts/qualite/pr_conforme.py | tee -a "$GITHUB_STEP_SUMMARY"

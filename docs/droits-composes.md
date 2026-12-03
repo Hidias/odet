@@ -1,6 +1,6 @@
 # Droits composés par société (chantier C1b)
 
-Spec complète, choix et compte rendu : `claude/odet-droits-composes.md` (Projet Claude). Catalogue et droits de chaque profil : `docs/droits-catalogue.md` (généré).
+Spec complète, choix et compte rendu : odet-droits-composes.md (projet). Catalogue et droits de chaque profil : `docs/droits-catalogue.md` (généré).
 
 ## En une phrase
 

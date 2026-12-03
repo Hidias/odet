@@ -1,7 +1,7 @@
 import { requireRole, OFFICE_WRITE } from './_lib/auth.js'
 import { withErrorLog } from './_lib/errors.js'
 // api/ai-proxy.js
-// Proxy serveur vers l'API Anthropic.
+// Proxy serveur vers l'API du service d'IA.
 // Les modules front (budget, réseaux sociaux) passent par ici au lieu d'appeler
 // api.anthropic.com directement. La clé API ne quitte JAMAIS le serveur.
 // (process.env.ANTHROPIC_API_KEY — la même que les autres endpoints /api).

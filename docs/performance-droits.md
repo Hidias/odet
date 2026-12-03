@@ -37,4 +37,4 @@ dans la même transaction invalide le cache.
 
 ## Mesures après
 
-Voir le journal de production (`claude/odet-journal-production.md`, 19/10 après-midi).
+Voir le journal de production (odet-journal-production.md, 19/10 après-midi).

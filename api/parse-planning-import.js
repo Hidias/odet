@@ -71,7 +71,7 @@ FORMAT DE SORTIE (JSON strict) :
 
     if (!response.ok) {
       const error = await response.json()
-      throw new Error(error.error?.message || 'Erreur API Claude')
+      throw new Error(error.error?.message || 'Erreur du service d\'IA')
     }
 
     const data = await response.json()
@@ -80,7 +80,7 @@ FORMAT DE SORTIE (JSON strict) :
     // Parser le JSON depuis la réponse
     let parsed
     try {
-      // Nettoyer si Claude a mis des backticks
+      // Nettoyer si l'IA a mis des backticks
       const cleaned = rawResponse.replace(/```json\s*/g, '').replace(/```\s*/g, '').trim()
       parsed = JSON.parse(cleaned)
     } catch (parseErr) {

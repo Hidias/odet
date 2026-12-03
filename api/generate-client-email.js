@@ -2,7 +2,7 @@ import { requireRight, SALES } from './_lib/auth.js'
 import { loadOrgProfile, orgIdentityBlock, senderFromProfile } from './_lib/orgProfile.js'
 import { withErrorLog } from './_lib/errors.js'
 // api/generate-client-email.js
-// Génère un email pro à un client via Claude Sonnet
+// Génère un email pro à un client via le service d'IA
 // Contexte enrichi : sessions, devis, RDV, historique complet
 
 async function handler(req, res) {
@@ -156,8 +156,8 @@ Réponds UNIQUEMENT en JSON valide, sans backticks, sans markdown :
 
     if (!response.ok) {
       const errText = await response.text()
-      console.error('Anthropic API error:', errText)
-      return res.status(500).json({ error: 'Erreur API Anthropic' })
+      console.error('Erreur service IA:', errText)
+      return res.status(500).json({ error: 'Erreur du service d\'IA' })
     }
 
     const data = await response.json()
