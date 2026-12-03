@@ -93,3 +93,22 @@ export function froidARappeler(s, { reglage, envoyes, repondus, aujourdhui } = {
     return !envoyes?.has(k) && !repondus?.has(k)
   })
 }
+
+// Stagiaires présents des sessions à venir ou en cours dont le test de positionnement n'est pas fait, pour les formations
+// qui ont un test : questions du thème de la formation (odet), ou anciennes questions de la fiche (courses.positioning_questions)
+export function positionnementsEnAttente(sessions = [], courses = [], themesAvecTest = new Set()) {
+  const parId = new Map((courses || []).map((c) => [c.id, c]))
+  const aUnTest = (s) => {
+    const c = s?.courses || parId.get(s?.course_id) || {}
+    const theme = c.theme_id || parId.get(s?.course_id)?.theme_id
+    if (theme && themesAvecTest.has(theme)) return true
+    const q = c.positioning_questions
+    return Array.isArray(q) ? q.length > 0 : !!q
+  }
+  let n = 0
+  for (const s of sessions || []) {
+    if (!(estAVenir(s) || s?.status === 'in_progress') || !aUnTest(s)) continue
+    n += stagiairesPresents(s).filter((st) => st.positioning_test_completed !== true).length
+  }
+  return n
+}
