@@ -311,7 +311,11 @@ function ContratSheet({ personId, contrat = null, onClose, onSaved }) {
           <Champ label="Qualification, coefficient"><input className="input" value={v.qualification} onChange={m('qualification')} /></Champ>
           {listes.etablissements.length > 1 && (
             <Champ label="Établissement">
-              <select className="select" value={v.establishment_id} onChange={m('establishment_id')}><option value="">Siège</option>{listes.etablissements.map((x) => <option key={x.id} value={x.id}>{x.name || x.city}</option>)}</select>
+              {/* Le siège est le choix vide (lu comme siège par la DPAE) : il n'apparaît pas une 2e fois sous son nom */}
+              <select className="select" value={v.establishment_id} onChange={m('establishment_id')}>
+                <option value="">{nomEtablissement(listes.etablissements.find((x) => x.is_head_office), 'Siège')}</option>
+                {listes.etablissements.filter((x) => !x.is_head_office || x.id === v.establishment_id).map((x) => <option key={x.id} value={x.id}>{nomEtablissement(x)}</option>)}
+              </select>
             </Champ>
           )}
           <Champ label="Forfait jours (par an)"><input className="input" inputMode="numeric" value={v.days_per_year} onChange={m('days_per_year')} placeholder="Si forfait" /></Champ>
@@ -721,6 +725,14 @@ function Horaires({ peutConfigurer }) {
       </ul>
     </div>
   )
+}
+
+/** Libellé d'un établissement dans les choix : nom, ville, et « siège » pour le siège social */
+function nomEtablissement(x, defaut = '') {
+  if (!x) return defaut
+  const nom = x.name || x.city || defaut
+  const details = [x.city && x.name && x.city !== x.name ? x.city : null, x.is_head_office ? 'siège' : null].filter(Boolean)
+  return details.length ? `${nom} (${details.join(', ')})` : nom
 }
 
 export default function Personnel() {
