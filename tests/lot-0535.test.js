@@ -18,7 +18,7 @@ describe('0535 : lecture des notifications par compte', () => {
     for (const f of ['src/app/Layout.jsx', 'src/modules/dashboard/Dashboard.jsx']) {
       const src = readFileSync(f, 'utf8')
       expect(src).not.toMatch(/update\(\{\s*read_at/)
-      expect(src).toMatch(/NOTIF_SELECT/)
+      expect(src).toMatch(/chargerNotifications\(20\)/)
     }
   })
 })

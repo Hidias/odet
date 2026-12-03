@@ -9,6 +9,15 @@ import { supabase } from './supabase'
 // Colonnes à demander : la notification et la lecture du compte connecté (les règles ne renvoient que la sienne)
 export const NOTIF_SELECT = '*, notification_reads(read_at)'
 
+// Dernières notifications avec la lecture du compte. Base sans 0535 (entre la fusion et l'application du lot) :
+// lecture commune seule, pour que la cloche ne reste jamais vide.
+export async function chargerNotifications(limite = 20) {
+  const req = (cols) => supabase.from('notifications').select(cols).order('created_at', { ascending: false }).limit(limite)
+  let r = await req(NOTIF_SELECT)
+  if (r.error) r = await req('*')
+  return r
+}
+
 export const estLue = (n) => !!n?.read_at || (Array.isArray(n?.notification_reads) && n.notification_reads.length > 0)
 
 // Marque lues pour le compte connecté ; une notification déjà lue par lui est ignorée sans erreur

@@ -1,5 +1,5 @@
 import { pluriel } from '../../core/genre'
-import { NOTIF_SELECT, estLue } from '../../core/notificationsLecture'
+import { chargerNotifications, estLue } from '../../core/notificationsLecture'
 import { apiFetch } from '../../core/api'
 import { estAVenir, stagiairesPresents, pipelineDevis, tauxConversion, etatBpf, froidARappeler, cleStagiaire } from './lib/accueil'
 import { etatRelanceDevis, todayStr } from '../prospection/components/suivi/suiviUtils'
@@ -201,7 +201,7 @@ export default function Dashboard() {
       // A10 : rappels en attente, en retard compris (un nouvel appel au même client clôt les anciens, 0488)
       supabase.from('prospect_calls').select('*, clients(name)').eq('needs_callback', true).not('callback_date', 'is', null).order('callback_date').order('callback_time').limit(20),
       supabase.from('quotes').select('*, clients!quotes_client_id_fkey(name), quote_items(total_ht, accepted)').order('created_at', { ascending: false }).limit(50),
-      supabase.from('notifications').select(NOTIF_SELECT).order('created_at', { ascending: false }).limit(20),
+      chargerNotifications(20),
       //  TABLE CORRECTE: trainee_evaluations (la vraie table des évals à chaud)
       fetchAll(() => supabase.from('trainee_evaluations').select('session_id, trainee_id, q_org_documents, q_org_accueil, q_org_locaux, q_org_materiel, q_contenu_organisation, q_contenu_supports, q_contenu_duree, q_contenu_programme, q_formateur_pedagogie, q_formateur_expertise, q_formateur_progression, q_formateur_moyens, q_global_adequation, q_global_competences, would_recommend, questionnaire_submitted, submitted_at')),
       fetchAll(() => supabase.from('sst_certifications').select('id, session_id, trainee_id, formation_type, candidat_certifie, date_certification, created_at')),

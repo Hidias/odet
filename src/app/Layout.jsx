@@ -17,7 +17,7 @@ import BandeauInfo from '../core/notices/BandeauInfo'
 import { useNotices } from '../core/notices/notices'
 import { useEtatBoite } from '../core/settings/etatBoite'
 import { supabase } from '../core/supabase'
-import { NOTIF_SELECT, estLue, marquerLues } from '../core/notificationsLecture'
+import { chargerNotifications, estLue, marquerLues } from '../core/notificationsLecture'
 import { useBranding, brandLogo, appIcon } from '../core/branding/BrandingProvider'
 import { useUiPrefs } from '../core/branding/useUiPrefs'
 import { UI_PRESETS, DENSITIES, NAVS, RADII, LISTS, modeParDefaut, OPTIONS_ADAPTE } from '../core/branding/presets'
@@ -236,11 +236,7 @@ export default function Layout() {
   }, [fieldOnly])
 
   const loadNotifications = async () => {
-    const { data } = await supabase
-      .from('notifications')
-      .select(NOTIF_SELECT)
-      .order('created_at', { ascending: false })
-      .limit(20)
+    const { data } = await chargerNotifications(20)
     setNotifications(data || [])
   }
   const unreadCount = notifications.filter((n) => !estLue(n)).length
