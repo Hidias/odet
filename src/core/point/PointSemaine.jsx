@@ -27,6 +27,8 @@ export default function PointSemaine() {
   const [brief, setBrief] = useState(undefined)
   const [equipe, setEquipe] = useState([])
   const [destinataires, setDestinataires] = useState([])
+  // Destinataires de cet envoi : la liste des Paramètres est cochée d'office, celui qui envoie coche ou décoche
+  const [choix, setChoix] = useState(null)
   const [busy, setBusy] = useState(false)
   const [ajout, setAjout] = useState(null)
   const [apercu, setApercu] = useState(null)
@@ -56,7 +58,11 @@ export default function PointSemaine() {
   }, [])
 
   const noms = useMemo(() => Object.fromEntries(equipe.map((p) => [p.id, nomProfil(p)])), [equipe])
-  const dest = destinataires.filter((d) => d[kind]).map((d) => noms[d.profile_id]).filter(Boolean)
+  const parDefaut = useMemo(() => destinataires.filter((d) => d[kind]).map((d) => d.profile_id).filter((id) => noms[id]), [destinataires, kind, noms])
+  useEffect(() => { setChoix(null) }, [kind])
+  const coches = choix ?? parDefaut
+  const dest = coches.map((id) => noms[id]).filter(Boolean)
+  const basculer = (id) => setChoix(coches.includes(id) ? coches.filter((x) => x !== id) : [...coches, id])
   const sections = useMemo(() => parSection(brief?.lines, kind), [brief, kind])
   const retirees = (brief?.lines || []).filter((l) => l.retire)
 
@@ -117,13 +123,13 @@ export default function PointSemaine() {
 
   const voirApercu = async () => {
     setBusy(true)
-    try { setApercu(await callApi('/api/point-semaine', { brief_id: brief.id, apercu: true })) } catch (e) { toast.error(e.message) } finally { setBusy(false) }
+    try { setApercu(await callApi('/api/point-semaine', { brief_id: brief.id, apercu: true, destinataires: coches })) } catch (e) { toast.error(e.message) } finally { setBusy(false) }
   }
   const envoyer = async () => {
     if (!await confirmer(`Envoyer le ${kind === 'bilan' ? 'bilan' : 'point'} à ${dest.length} personne${dest.length > 1 ? 's' : ''} (${dest.join(', ')}) ?`)) return
     setBusy(true)
     try {
-      const r = await callApi('/api/point-semaine', { brief_id: brief.id })
+      const r = await callApi('/api/point-semaine', { brief_id: brief.id, destinataires: coches })
       toast.success(`Envoyé à ${r.destinataires} personne${r.destinataires > 1 ? 's' : ''}`)
       setApercu(null); charger()
     } catch (e) { toast.error(e.message) } finally { setBusy(false) }
@@ -164,10 +170,21 @@ export default function PointSemaine() {
       <div className="text-ui-sm text-gray-600 flex flex-wrap items-center gap-x-4 gap-y-1">
         <span className="inline-flex items-center gap-1"><Users className="w-4 h-4" aria-hidden="true" />
           {dest.length ? `Destinataires : ${dest.join(', ')}` : 'Aucun destinataire choisi'}
-          <Link to="/parametres?section=utilisateurs" className="text-accent-700 hover:underline ml-1">Choisir</Link>
         </span>
         {brief?.prepared_at && <span>Préparé le {fr(brief.prepared_at)}{brief.prepared_by ? '' : ' (automatiquement)'}</span>}
         {brief?.sent_at && <span>Envoyé le {fr(brief.sent_at)} à {(brief.sent_to || []).length} personne{(brief.sent_to || []).length > 1 ? 's' : ''}</span>}
+        {brief && equipe.length > 0 && (
+          <fieldset className="w-full flex flex-wrap items-center gap-2">
+            <legend className="sr-only">Destinataires de cet envoi</legend>
+            <span>Envoyer à :</span>
+            {equipe.map((p) => (
+              <label key={p.id} className={`inline-flex items-center gap-1 px-2 py-1 rounded-ui-sm border cursor-pointer ${coches.includes(p.id) ? 'border-accent-500 bg-accent-500/10 text-gray-900' : 'border-gray-200'}`}>
+                <input type="checkbox" className="w-4 h-4" checked={coches.includes(p.id)} onChange={() => basculer(p.id)} />
+                {nomProfil(p)}
+              </label>
+            ))}
+          </fieldset>
+        )}
       </div>
 
       {brief === undefined ? <div className="text-ui-sm text-gray-500">Chargement…</div>

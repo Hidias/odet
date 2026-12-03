@@ -16,7 +16,7 @@ async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Méthode non autorisée' })
   const ctx = await requireRight(req, res, 'manager.cockpit.voir', MANAGERS)
   if (!ctx) return
-  const { brief_id: id, apercu } = req.body || {}
+  const { brief_id: id, apercu, destinataires: choisis } = req.body || {}
   if (!UUID.test(String(id || ''))) return res.status(400).json({ error: 'Point inconnu' })
 
   const appelant = clientDeLAppelant(req)
@@ -25,14 +25,29 @@ async function handler(req, res) {
 
   const admin = ctx.admin
   const col = brief.kind === 'bilan' ? 'bilan' : 'point'
-  const { data: dest } = await admin.from('weekly_brief_recipients').select('profile_id').eq('company_id', brief.company_id).eq(col, true)
-  const ids = (dest || []).map((d) => d.profile_id)
+  // Destinataires cochés au moment de l'envoi ; sinon la liste des Paramètres. Seuls les membres actifs de la
+  // société du point sont retenus (aucune adresse libre).
+  let ids
+  if (Array.isArray(choisis)) {
+    const demandes = [...new Set(choisis.map(String).filter((x) => UUID.test(x)))].slice(0, 50)
+    const { data: membres } = demandes.length
+      ? await admin.from('company_members').select('profile_id').eq('company_id', brief.company_id).eq('is_active', true).in('profile_id', demandes)
+      : { data: [] }
+    // Le super administrateur n'est pas membre d'une société : retenu s'il est coché
+    const { data: supers } = demandes.length
+      ? await admin.from('profiles').select('id').eq('role', 'superadmin').eq('is_active', true).in('id', demandes)
+      : { data: [] }
+    ids = [...new Set([...(membres || []).map((m) => m.profile_id), ...(supers || []).map((p) => p.id)])]
+  } else {
+    const { data: dest } = await admin.from('weekly_brief_recipients').select('profile_id').eq('company_id', brief.company_id).eq(col, true)
+    ids = (dest || []).map((d) => d.profile_id)
+  }
   const { data: profils } = ids.length
     ? await admin.from('profiles').select('id, email, sender_email, first_name, display_name, is_active').in('id', ids)
     : { data: [] }
   const liste = (profils || []).filter((p) => p.is_active !== false && (p.sender_email || p.email))
     .map((p) => ({ id: p.id, email: p.sender_email || p.email, prenom: p.first_name || '' }))
-  if (!liste.length) return res.status(400).json({ error: 'Aucun destinataire choisi : Paramètres › Utilisateurs, colonne « Point et bilan ».' })
+  if (!liste.length) return res.status(400).json({ error: 'Aucun destinataire choisi : cochez au moins une personne.' })
 
   const mailer = await internalMailer(admin)
   if (mailer.error) return res.status(400).json({ error: mailer.error })
