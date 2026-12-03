@@ -1,3 +1,4 @@
+import { utilisateurConnecte } from '../../../core/session/utilisateur'
 import { useState, useEffect, useRef } from 'react'
 import { supabase } from '../../../core/supabase'
 import { enregistrer } from '../../../core/enregistrer'
@@ -182,7 +183,7 @@ export default function ProspectNeedsAnalysis({ clientId, rdvId, onClose }) {
   const handleSave = async () => {
     setSaving(true)
     try {
-      const { data: userData } = await supabase.auth.getUser()
+      const { data: userData } = await utilisateurConnecte()
       
       // Récupérer les signatures
       const signatureTrainer = signatureTrainerRef.current && !signatureTrainerRef.current.isEmpty()

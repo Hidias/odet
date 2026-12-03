@@ -1,3 +1,4 @@
+import { utilisateurConnecte } from '../../../core/session/utilisateur'
 import { apiFetch } from '../../../core/api'
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { supabase } from '../../../core/supabase'
@@ -565,7 +566,7 @@ Réponds UNIQUEMENT en JSON valide (pas de markdown, pas de backticks) avec cett
     if (!editedPosts || selectedPlatforms.length === 0) return
     setSaving(true)
     try {
-      const { data: { user } } = await supabase.auth.getUser()
+      const { data: { user } } = await utilisateurConnecte()
 
       const postData = {
         title: title || 'Sans titre',
@@ -950,7 +951,7 @@ Réponds UNIQUEMENT en JSON valide (pas de markdown, pas de backticks) avec cett
                   setPublishing(true)
                   try {
                     // D'abord sauvegarder le post
-                    const { data: { user } } = await supabase.auth.getUser()
+                    const { data: { user } } = await utilisateurConnecte()
                     const postData = {
                       title: title || 'Sans titre',
                       content_linkedin: editedPosts.linkedin || null,

@@ -1,3 +1,4 @@
+import { utilisateurConnecte } from '../../../core/session/utilisateur'
 import { orgName, orgCity } from '../../../core/org/currentOrg'
 import { retirerDeListe } from '../../../ui/retirerAvecAnnulation'
 import { apiFetch } from '../../../core/api'
@@ -246,7 +247,7 @@ export default function SessionEmailModal({ session, emailType, sessionCosts, qu
   }, [])
 
   const loadUserEmail = async () => {
-    const { data: { user } } = await supabase.auth.getUser()
+    const { data: { user } } = await utilisateurConnecte()
     if (!user) return
     const { data } = await supabase
       .from('user_email_configs')
@@ -841,7 +842,7 @@ Nous vous serions reconnaissants de bien vouloir compléter et nous retourner le
   // ─── Mise à jour automatique checklist après envoi ───
   const updateChecklistItems = async (codes) => {
     try {
-      const { data: { user } } = await supabase.auth.getUser()
+      const { data: { user } } = await utilisateurConnecte()
       const now = new Date().toISOString()
       const today = now.split('T')[0]
 
@@ -975,7 +976,7 @@ Nous vous serions reconnaissants de bien vouloir compléter et nous retourner le
 
     setSendingTest(true)
     try {
-      const { data: { user } } = await supabase.auth.getUser()
+      const { data: { user } } = await utilisateurConnecte()
 
       // Upload des fichiers dans Storage (même flow que handleSend)
       const prefix = `${session.id}/test_${Date.now()}`
@@ -1063,7 +1064,7 @@ Nous vous serions reconnaissants de bien vouloir compléter et nous retourner le
     setStep('sending')
 
     try {
-      const { data: { user } } = await supabase.auth.getUser()
+      const { data: { user } } = await utilisateurConnecte()
 
       // 1) Upload chaque fichier dans Supabase Storage
       const prefix = `${session.id}/${Date.now()}`

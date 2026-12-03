@@ -1,3 +1,4 @@
+import { utilisateurConnecte } from '../../../core/session/utilisateur'
 import { money } from '../../../core/utils'
 import { retirerAvecAnnulation } from '../../../ui/retirerAvecAnnulation'
 import { toneStyle } from '../../../ui/StatusBadge'
@@ -243,7 +244,7 @@ export default function BudgetModule() {
   const [serverKpis, setServerKpis] = useState(null)
 
   useEffect(() => {
-    supabase.auth.getUser().then(({ data }) => {
+    utilisateurConnecte().then(({ data }) => {
       setUserEmail((data?.user?.email || '').toLowerCase())
     })
   }, [])
@@ -1462,7 +1463,7 @@ function RelevesTab({ statements: tousReleves, transactions, loadAll, organizati
       if (upErr) throw new Error('Envoi du PDF : ' + upErr.message)
 
       const campus = campusBalanceAt(draft.period_end)
-      const { data: { user } } = await supabase.auth.getUser()
+      const { data: { user } } = await utilisateurConnecte()
 
       const { error: insErr } = await supabase.from('bank_statements').insert({
         statement_number: draft.statement_number ? parseInt(draft.statement_number, 10) : null,
@@ -1513,7 +1514,7 @@ function RelevesTab({ statements: tousReleves, transactions, loadAll, organizati
     if (!st.sent_to_comptable && !await confirmer(confirmationEnvoiComptable({ nombre: 1, quoi: 'releve' }))) return
     setSendingId(st.id)
     try {
-      const { data: { user } } = await supabase.auth.getUser()
+      const { data: { user } } = await utilisateurConnecte()
       if (!user) throw new Error('Session expirée')
       const res = await apiFetch('/api/send-statement-comptable', {
         method: 'POST',
@@ -1916,7 +1917,7 @@ function ComptableTab({ transactions, receipts, loadAll }) {
     if (!await confirmer(confT)) return
     setSending(true)
     try {
-      const { data: { user } } = await supabase.auth.getUser()
+      const { data: { user } } = await utilisateurConnecte()
       const resp = await apiFetch('/api/send-budget-comptable', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -2041,7 +2042,7 @@ function ComptableTab({ transactions, receipts, loadAll }) {
         tvaByRate: d.tvaByRate
       }))
 
-      const { data: { user } } = await supabase.auth.getUser()
+      const { data: { user } } = await utilisateurConnecte()
       const resp = await apiFetch('/api/send-invoices-comptable', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },

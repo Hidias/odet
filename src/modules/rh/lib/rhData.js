@@ -1,3 +1,4 @@
+import { utilisateurConnecte } from '../../../core/session/utilisateur'
 // Module RH, socle (chantier 12, 0290) : personnes, contrats, équipes, horaires, rémunérations.
 // Droits contrôlés en base : l'annuaire (v_hr_annuaire) ne montre que les champs professionnels ; la fiche complète
 // demande « Voir les dossiers » ; la rémunération passe par hr_remuneration(), qui journalise chaque consultation.
@@ -157,7 +158,7 @@ export const poserFeriesAnnee = async (annee) => must(await supabase.rpc('hr_fer
 
 export const chargerTypesAbsence = async () => must(await supabase.from('hr_absence_types').select('*').order('position'))
 export const chargerMaFiche = async () => {
-  const { data: u } = await supabase.auth.getUser()
+  const { data: u } = await utilisateurConnecte()
   if (!u?.user?.id) return null
   const { data } = await supabase.from('hr_people').select('id, company_id, first_name, last_name, usage_name').eq('profile_id', u.user.id).maybeSingle()
   return data || null

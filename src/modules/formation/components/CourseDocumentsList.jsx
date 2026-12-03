@@ -1,3 +1,4 @@
+import { utilisateurConnecte } from '../../../core/session/utilisateur'
 import { useState, useEffect } from 'react'
 import { supabase } from '../../../core/supabase'
 import { Upload, FileText, Download, Trash2, ChevronDown, ChevronRight, Search } from 'lucide-react'
@@ -141,7 +142,7 @@ export default function CourseDocumentsList() {
       }
 
       // Sauvegarder en BDD
-      const { data: userData } = await supabase.auth.getUser()
+      const { data: userData } = await utilisateurConnecte()
       const documentData = {
         course_id: courseId,
         type: type,

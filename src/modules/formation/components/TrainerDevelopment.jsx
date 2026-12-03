@@ -1,3 +1,4 @@
+import { utilisateurConnecte } from '../../../core/session/utilisateur'
 import { toneStyle } from '../../../ui/StatusBadge'
 import { useState, useEffect } from 'react'
 import { supabase } from '../../../core/supabase'
@@ -98,7 +99,7 @@ export default function TrainerDevelopment({ trainerId, trainerName }) {
     e.preventDefault()
     
     try {
-      const { data: userData } = await supabase.auth.getUser()
+      const { data: userData } = await utilisateurConnecte()
       
       const trainingData = {
         trainer_id: trainerId,
@@ -189,7 +190,7 @@ export default function TrainerDevelopment({ trainerId, trainerName }) {
     e.preventDefault()
     
     try {
-      const { data: userData } = await supabase.auth.getUser()
+      const { data: userData } = await utilisateurConnecte()
       
       const interviewData = {
         trainer_id: trainerId,

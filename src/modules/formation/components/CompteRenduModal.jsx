@@ -1,3 +1,4 @@
+import { utilisateurConnecte } from '../../../core/session/utilisateur'
 import { apiFetch } from '../../../core/api'
 import { retirerDeListe } from '../../../ui/retirerAvecAnnulation'
 import { useState, useEffect } from 'react'
@@ -43,7 +44,7 @@ export default function CompteRenduModal({ rdv, client, analysisData: analysisDa
   }, [])
 
   const loadUserEmail = async () => {
-    const { data: { user } } = await supabase.auth.getUser()
+    const { data: { user } } = await utilisateurConnecte()
     if (!user) return
     
     const { data } = await supabase
@@ -179,7 +180,7 @@ export default function CompteRenduModal({ rdv, client, analysisData: analysisDa
     setStep('sending')
 
     try {
-      const { data: { user } } = await supabase.auth.getUser()
+      const { data: { user } } = await utilisateurConnecte()
       
       // Préparer les pièces jointes via Supabase Storage (évite la limite 4.5MB Vercel)
       const attachmentRefs = []

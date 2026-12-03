@@ -1,3 +1,4 @@
+import { utilisateurConnecte } from '../../../core/session/utilisateur'
 import { useState, useEffect, useRef } from 'react'
 import { retirerAvecAnnulation } from '../../../ui/retirerAvecAnnulation'
 import { supabase } from '../../../core/supabase'
@@ -218,7 +219,7 @@ export default function SessionNeedsAnalysis({ session, organization }) {
   const handleSave = async () => {
     setSaving(true)
     try {
-      const { data: userData } = await supabase.auth.getUser()
+      const { data: userData } = await utilisateurConnecte()
       
       // Récupérer les signatures
       const signatureTrainer = signatureTrainerRef.current && !signatureTrainerRef.current.isEmpty()
