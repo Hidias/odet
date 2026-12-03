@@ -1354,6 +1354,10 @@ tdx('0535', 'notification_reads', sel=_LU_MOI, ins=_LU_ECR, upd=_LU_ECR, dele=_L
 # (app.client_numero_donner), aucune règle d'écriture.
 tdx('0536', 'client_number_sequences', sel=f"company_id in {societes('clients.fiches.voir')}")
 
+# Absences lues aussi par le droit « Valider les absences (direction) » (0537, 03/12) : sans lui, une personne qui n'a
+# que l'étape direction ne voyait pas la demande qu'elle doit valider (point d'attention de V97).
+tdx('0537', 'hr_absence_requests', sel=f"({_RH_DOS} or {_RH_VAL} or company_id in {societes('rh.absences.direction')} or person_id in (select app.hr_mes_personnes()) or {_RH_EQ})")
+
 # EPI remis au personnel (0394, liste unique A5) : lus par la RH et par la personne elle-même, remis et modifiés par
 # qui gère les dossiers du personnel ; la sortie du stock se fait par la base à la remise.
 tdx('0394', 'hr_ppe_handovers', sel=f"({_RH_DOS} or {_RH_MOI})", ins=_RH_GER, upd=_RH_GER, dele=_RH_GER)
