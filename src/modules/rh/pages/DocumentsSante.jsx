@@ -5,6 +5,7 @@
 // Chaque section n'apparaît que si la base la permet ; les boutons suivent les droits, la base décide.
 
 import { useCallback, useEffect, useState } from 'react'
+import { retirerAvecAnnulation } from '../../../ui/retirerAvecAnnulation'
 import toast from 'react-hot-toast'
 import { Plus, FileText, Upload, Trash2, Pencil, ExternalLink, Archive, ShieldCheck, HeartPulse, Lock } from 'lucide-react'
 import { Sheet } from '../../../ui/Sheet'
@@ -118,9 +119,16 @@ export function DocumentsFiche({ companyId, personId, peutGerer = false, peutRes
   const categories = categoriesPermises({ peutGerer, peutRestreints, peutContratsVoir, estMoi })
 
   const ouvrir = async (d) => { try { await ouvrirDocument(d.id) } catch (e) { toast.error(e.message) } }
+  // Corbeille instantanée (retour de Léandra du 03/12) : retiré tout de suite, « Remettre » quelques secondes, effacement
+  // réel ensuite ; un refus de la base (avenant signé...) remet le document avec son message
   const supprimer = async (d) => {
     if (!(await confirmer(`Supprimer « ${d.title} » ? Le fichier est effacé.`))) return
-    try { await supprimerDocument(d); charger() } catch (e) { toast.error(e.message) }
+    setDocs((prev) => (prev || []).filter((x) => x.id !== d.id))
+    retirerAvecAnnulation({
+      libelle: d.title,
+      remettre: () => charger(),
+      apres: async () => { try { await supprimerDocument(d) } catch (e) { toast.error(e.message) } charger() },
+    })
   }
   if (docs === null) return null
   if (!docs.length && !categories.length) return null

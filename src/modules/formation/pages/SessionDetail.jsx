@@ -1,4 +1,5 @@
 import { Tabs } from '../../../ui/Tabs'
+import { retirerAvecAnnulation } from '../../../ui/retirerAvecAnnulation'
 import { PageHeader } from '../../../ui/PageHeader'
 import { fichierDeLInstance } from '../../../core/fichiersInstance'
 import { StatusBadge } from '../../../ui/StatusBadge'
@@ -2114,11 +2115,24 @@ export default function SessionDetail() {
     e.target.value = ''
   }
   
+  // Corbeille instantanée (retour de Léandra du 03/12) : le document disparaît tout de suite, « Remettre » quelques
+  // secondes ; l'effacement réel n'a lieu qu'après. Page quittée avant : rien n'est effacé (le document reste)
   const handleDeleteDoc = async (doc) => {
     if (!await confirmer('Supprimer ce document ?')) return
-    await deleteSessionDocument(doc.id, doc.file_path)
+    const index = sessionDocs.findIndex(d => d.id === doc.id)
     setSessionDocs(prev => prev.filter(d => d.id !== doc.id))
-    toast.success('Document supprimé')
+    retirerAvecAnnulation({
+      libelle: doc.file_name || doc.document_type || 'Document',
+      remettre: () => setSessionDocs(prev => (prev.some(d => d.id === doc.id) ? prev : [...prev.slice(0, Math.max(0, index)), doc, ...prev.slice(Math.max(0, index))])),
+      apres: async () => {
+        const res = await deleteSessionDocument(doc.id, doc.file_path)
+        if (res?.error) {
+          toast.error('Le document n\'a pas pu être supprimé : il est remis dans la liste.')
+          const { data } = await fetchSessionDocuments(session.id)
+          setSessionDocs(data || [])
+        }
+      },
+    })
   }
   
   const viewDoc = async (doc) => {
