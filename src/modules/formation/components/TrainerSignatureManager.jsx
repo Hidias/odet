@@ -298,6 +298,7 @@ export default function TrainerSignatureManager({ trainer, onUpdate }) {
               Signature enregistrée
             </span>
             <button
+              type="button"
               onClick={deleteSignature}
               disabled={uploading}
               className="text-[rgb(var(--c-danger))] hover:text-[rgb(var(--c-danger))] text-ui flex items-center gap-1 disabled:opacity-50"
@@ -319,6 +320,7 @@ export default function TrainerSignatureManager({ trainer, onUpdate }) {
       {/* Onglets */}
       <div className="flex gap-2 border-b border-gray-200">
         <button
+          type="button"
           onClick={() => setMode('draw')}
           className={`px-4 py-2 text-ui font-medium transition-colors flex items-center gap-2 ${
             mode === 'draw'
@@ -330,6 +332,7 @@ export default function TrainerSignatureManager({ trainer, onUpdate }) {
           Dessiner
         </button>
         <button
+          type="button"
           onClick={() => setMode('upload')}
           className={`px-4 py-2 text-ui font-medium transition-colors flex items-center gap-2 ${
             mode === 'upload'
@@ -364,6 +367,7 @@ export default function TrainerSignatureManager({ trainer, onUpdate }) {
           {/* Boutons */}
           <div className="flex gap-2">
             <button
+              type="button"
               onClick={clearCanvas}
               disabled={!hasDrawn || uploading}
               className="flex-1 btn btn-secondary flex items-center justify-center gap-2 disabled:opacity-50"
@@ -372,6 +376,7 @@ export default function TrainerSignatureManager({ trainer, onUpdate }) {
               Effacer
             </button>
             <button
+              type="button"
               onClick={saveSignature}
               disabled={!hasDrawn || uploading}
               className="flex-1 btn btn-primary flex items-center justify-center gap-2 disabled:opacity-50"
