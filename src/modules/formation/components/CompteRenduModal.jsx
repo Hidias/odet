@@ -1,4 +1,5 @@
 import { apiFetch } from '../../../core/api'
+import { retirerDeListe } from '../../../ui/retirerAvecAnnulation'
 import { useState, useEffect } from 'react'
 import { supabase } from '../../../core/supabase'
 import { X, FileText, Send, Loader, CheckCircle, AlertCircle, Upload, Trash2 } from 'lucide-react'
@@ -104,8 +105,7 @@ export default function CompteRenduModal({ rdv, client, analysisData: analysisDa
 
   // Fonction pour supprimer un fichier
   const handleRemoveFile = (fileId) => {
-    setUploadedFiles(prev => prev.filter(f => f.id !== fileId))
-    toast.success('Fichier supprimé')
+    retirerDeListe(uploadedFiles, setUploadedFiles, (f) => f.id === fileId)
   }
 
   const handleGenerate = async () => {

@@ -1,4 +1,5 @@
 import { toneStyle } from '../../../ui/StatusBadge'
+import { retirerDeListe } from '../../../ui/retirerAvecAnnulation'
 import { PageHeader } from '../../../ui/PageHeader'
 import { nomContact } from '../../../core/genre'
 import { contactPropose } from '../../formation/lib/conventionGroupe'
@@ -2385,7 +2386,7 @@ export default function Quotes() {
                       </button>
                       {att.type === 'manual' && (
                         <button
-                          onClick={() => setSendAttachments(prev => prev.filter((_, i) => i !== idx))}
+                          onClick={() => retirerDeListe(sendAttachments, setSendAttachments, (_, i) => i === idx)}
                           className="w-7 h-7 flex items-center justify-center rounded-ui-sm text-[rgb(var(--c-danger))] hover:bg-[rgb(var(--c-danger-bg))] hover:text-[rgb(var(--c-danger))] transition-colors"
                           title="Supprimer"
                         >

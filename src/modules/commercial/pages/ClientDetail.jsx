@@ -1,4 +1,5 @@
 import { toneStyle } from '../../../ui/StatusBadge'
+import { retirerDeListe } from '../../../ui/retirerAvecAnnulation'
 import { currentUserFirstName, teamFirstNames } from '../../../core/org/currentOrg'
 import { apiFetch } from '../../../core/api'
 import { texteEnHtml, htmlEnTexte } from '../../../core/html'
@@ -647,7 +648,7 @@ export default function ClientDetail() {
   }
 
   function removeAttachment(index) {
-    setEmailAttachments(prev => prev.filter((_, i) => i !== index))
+    retirerDeListe(emailAttachments, setEmailAttachments, (_, i) => i === index)
   }
 
   async function generateEmailIA() {

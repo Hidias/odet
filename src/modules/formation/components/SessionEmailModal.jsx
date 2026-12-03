@@ -1,4 +1,5 @@
 import { orgName, orgCity } from '../../../core/org/currentOrg'
+import { retirerDeListe } from '../../../ui/retirerAvecAnnulation'
 import { apiFetch } from '../../../core/api'
 import { useState, useEffect, useRef } from 'react'
 import { supabase } from '../../../core/supabase'
@@ -946,12 +947,10 @@ Nous vous serions reconnaissants de bien vouloir compléter et nous retourner le
     e.target.value = ''
   }
 
+  // Retrait d'une pièce : « Remettre » quelques secondes, sans regénérer (retour de Léandra du 03/12)
   const handleRemoveFile = (fileId, isGenerated) => {
-    if (isGenerated) {
-      setGeneratedFiles(prev => prev.filter(f => f.id !== fileId))
-    } else {
-      setUploadedFiles(prev => prev.filter(f => f.id !== fileId))
-    }
+    if (isGenerated) retirerDeListe(generatedFiles, setGeneratedFiles, (f) => f.id === fileId)
+    else retirerDeListe(uploadedFiles, setUploadedFiles, (f) => f.id === fileId)
   }
 
   // ─── Envoi test à soi-même (utilisateur connecté) ───

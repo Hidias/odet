@@ -1,4 +1,5 @@
 import { orgName, orgEmail, orgWebsite, orgCity } from '../../../core/org/currentOrg'
+import { retirerDeListe, retirerAvecAnnulation } from '../../../ui/retirerAvecAnnulation'
 import { fichierDeLInstance } from '../../../core/fichiersInstance'
 import { apiFetch } from '../../../core/api'
 import { useState, useEffect, useCallback, useRef } from 'react'
@@ -195,12 +196,28 @@ export default function StageEmailModal({ session, onClose }) {
     })
   }
 
+  // Retrait d'un certificat : « Remettre » quelques secondes, avec son attribution (retour de Léandra du 03/12)
   const handleRemoveSstFile = (fileId) => {
+    const index = sstFiles.findIndex((f) => f.id === fileId)
+    if (index < 0) return
+    const fichier = sstFiles[index]
+    const attribues = Object.keys(sstAttributions).filter((tid) => sstAttributions[tid] === fileId)
     setSstFiles(prev => prev.filter(f => f.id !== fileId))
     setSstAttributions(prev => {
       const updated = { ...prev }
       Object.keys(updated).forEach(tid => { if (updated[tid] === fileId) delete updated[tid] })
       return updated
+    })
+    retirerAvecAnnulation({
+      libelle: fichier.name,
+      remettre: () => {
+        setSstFiles(prev => (prev.some((f) => f.id === fileId) ? prev : [...prev.slice(0, index), fichier, ...prev.slice(index)]))
+        setSstAttributions(prev => {
+          const updated = { ...prev }
+          attribues.forEach((tid) => { if (!updated[tid]) updated[tid] = fileId })
+          return updated
+        })
+      },
     })
   }
 
@@ -686,7 +703,7 @@ export default function StageEmailModal({ session, onClose }) {
                           <FileText className="w-4 h-4 text-gray-400 flex-shrink-0" />
                           <span className="text-ui text-gray-700 truncate flex-1">{file.name}</span>
                           <span className="text-ui-sm text-gray-400 flex-shrink-0">{formatSize(file.size)}</span>
-                          <button onClick={() => setCommonFiles(prev => prev.filter(f => f.id !== file.id))} className="p-1 hover:bg-gray-100 rounded flex-shrink-0">
+                          <button onClick={() => retirerDeListe(commonFiles, setCommonFiles, (f) => f.id === file.id)} className="p-1 hover:bg-gray-100 rounded flex-shrink-0">
                             <Trash2 className="w-3.5 h-3.5 text-[rgb(var(--c-danger))]" />
                           </button>
                         </div>
