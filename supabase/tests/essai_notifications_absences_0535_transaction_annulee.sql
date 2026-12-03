@@ -2268,7 +2268,8 @@ begin
       alter table public.profiles enable trigger profiles_protect_role;
       delete from public.company_members where profile_id in (y_ux, y_ug);
       insert into public.company_members (company_id, profile_id, role, is_default) values (y_x, y_ux, 'gestionnaire', true), (y_own, y_ug, 'gestionnaire', true);
-      insert into public.clients (name) values ('Client C2 société 1') returning id into y_cli;
+      -- 0535 : raison sociale enregistrée en majuscules (déclencheur clients_nom_majuscules) : noms d'essai en majuscules
+      insert into public.clients (name) values ('CLIENT C2 SOCIÉTÉ 1') returning id into y_cli;
       insert into public.quotes (reference, client_id, status) values ('DEV-C2-1', y_cli, 'draft') returning id into y_q;
 
       -- Structure : toutes les tables rattachées ont une société non nulle avec clé étrangère
@@ -2295,7 +2296,7 @@ begin
       -- Création dans sa société : société courante par défaut, invisible de la société n° 1
       perform set_config('request.jwt.claims', json_build_object('sub', y_ux, 'role', 'authenticated')::text, true);
       execute 'set local role authenticated';
-      insert into public.clients (name) values ('Client C2 société X') returning id into y_cli;
+      insert into public.clients (name) values ('CLIENT C2 SOCIÉTÉ X') returning id into y_cli;
       insert into public.quotes (reference, client_id, status) values ('DEV-C2-X', y_cli, 'draft') returning id into y_qx;
       execute 'reset role';
       perform set_config('request.jwt.claims', json_build_object('sub', y_ug, 'role', 'authenticated')::text, true);
@@ -2340,12 +2341,12 @@ begin
       else v_fail := v_fail + 1; v_lines := v_lines || 'ÉCHEC   ges   C2 : aucune modification ni suppression dans une autre société'::text; end if;
 
       -- Fiche partagée : visible et modifiable dans les sociétés cochées
-      update public.clients set company_ids = array[y_own, y_x] where name = 'Client C2 société 1';
+      update public.clients set company_ids = array[y_own, y_x] where name = 'CLIENT C2 SOCIÉTÉ 1';
       perform set_config('request.jwt.claims', json_build_object('sub', y_ux, 'role', 'authenticated')::text, true);
       execute 'set local role authenticated';
-      with x as (update public.clients set notes = 'vu de X' where name = 'Client C2 société 1' returning 1) select count(*) into y_n from x;
+      with x as (update public.clients set notes = 'vu de X' where name = 'CLIENT C2 SOCIÉTÉ 1' returning 1) select count(*) into y_n from x;
       execute 'reset role';
-      if y_n = 1 and (select company_id = y_own from public.clients where name = 'Client C2 société 1') then
+      if y_n = 1 and (select company_id = y_own from public.clients where name = 'CLIENT C2 SOCIÉTÉ 1') then
         v_lines := v_lines || 'OK      ges   C2 : fiche partagée visible et modifiable dans une société cochée'::text;
       else v_fail := v_fail + 1; v_lines := v_lines || 'ÉCHEC   ges   C2 : fiche partagée visible et modifiable dans une société cochée'::text; end if;
 
@@ -2389,7 +2390,7 @@ begin
         execute 'set local role authenticated';
         y_ok := false;
         execute 'reset role';
-        y_cli := (select id from public.clients where name = 'Client C2 société 1');
+        y_cli := (select id from public.clients where name = 'CLIENT C2 SOCIÉTÉ 1');
         execute 'set local role authenticated';
         y_err := '';
         begin perform public.client_contact_sync_primary(y_cli);
@@ -2408,7 +2409,7 @@ begin
       delete from public.quote_items where company_id = y_x;
       delete from public.quotes where company_id = y_x;
       delete from public.clients where company_id = y_x;
-      update public.clients set company_ids = array[y_own] where name = 'Client C2 société 1';
+      update public.clients set company_ids = array[y_own] where name = 'CLIENT C2 SOCIÉTÉ 1';
       delete from public.audit_logs where company_id = y_x;
       delete from public.company_members where company_id = y_x;
       delete from public.audit_logs where company_id = y_x;
