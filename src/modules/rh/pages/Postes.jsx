@@ -23,7 +23,10 @@ function Champ({ label, children, className = '' }) {
 
 function AjoutExigence({ poste, exigence = null, onAjoute, onAnnule }) {
   const [v, setV] = useState(() => exigence
-    ? { kind: exigence.required_kind, symboles: exigence.required_symbols || [], label: exigence.label }
+    // Libellé proposé par l'outil : laissé vide pour suivre les symboles modifiés (défaut relevé le 21/11) ; un libellé
+    // saisi à la main est gardé
+    ? { kind: exigence.required_kind, symboles: exigence.required_symbols || [],
+        label: exigence.label === libelleExigence(exigence.required_kind, exigence.required_symbols || []) ? '' : exigence.label }
     : { kind: 'habilitation_electrique', symboles: [], label: '' })
   const [busy, setBusy] = useState(false)
   const choix = SYMBOLES[v.kind] || []

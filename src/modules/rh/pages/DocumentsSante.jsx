@@ -20,7 +20,7 @@ import { confirmer } from '../../../ui/Confirm'
 import {
   CATEGORIES_DOC, CONFIDENTIALITES, TYPES_HABILITATION, TYPES_VISITE, CONCLUSIONS, TYPES_FICHIER, TAILLE_MAX,
   SYMBOLES_HABILITATION, CATEGORIES_CONDUITE, TYPES_CONSIGNE, ISSUES_INAPTITUDE, chargerConsignes, enregistrerConsigne, supprimerConsigne,
-  etatEcheance, chargerDocuments, deposerDocument, ouvrirDocument, supprimerDocument,
+  etatEcheance, chargerDocuments, deposerDocument, ouvrirDocument, supprimerDocument, CONSERVATION, finConservationDoc,
   chargerHabilitations, enregistrerHabilitation, archiverHabilitation,
   chargerSuivisSante, enregistrerSuiviSante, supprimerSuiviSante,
 } from '../lib/rhDocuments'
@@ -57,7 +57,9 @@ function categoriesPermises({ peutGerer, peutRestreints, peutContratsVoir = fals
 }
 
 function DepotSheet({ companyId, personId, categories, peutRestreints, onClose, onSaved, categorieDefaut = null }) {
-  const [v, setV] = useState({ category: categorieDefaut || categories[0], confidentiality: 'normal', title: '', doc_date: '' })
+  const [v, setV] = useState({ category: categorieDefaut || categories[0], confidentiality: 'normal', title: '', doc_date: '', retention_until: '' })
+  // Fin de conservation : proposée pour les bulletins (L3243-4), modifiable ; vide pour les autres catégories
+  const proposee = finConservationDoc(v.category, v.doc_date)
   const [file, setFile] = useState(null)
   const [busy, setBusy] = useState(false)
   const imposee = CATEGORIES_DOC[v.category]?.conf
@@ -68,7 +70,7 @@ function DepotSheet({ companyId, personId, categories, peutRestreints, onClose, 
     if (file.size > TAILLE_MAX) { toast.error('Fichier trop lourd (15 Mo au plus)'); return }
     setBusy(true)
     try {
-      await deposerDocument({ companyId, personId, file, category: v.category, confidentiality: conf, title: v.title, docDate: v.doc_date })
+      await deposerDocument({ companyId, personId, file, category: v.category, confidentiality: conf, title: v.title, docDate: v.doc_date, retentionUntil: v.retention_until || proposee || null })
       toast.success('Document déposé')
       onSaved()
     } catch (err) { toast.error(err.message) }
@@ -90,6 +92,7 @@ function DepotSheet({ companyId, personId, categories, peutRestreints, onClose, 
             </Champ>
           )}
           <Champ label="Date du document"><input className="input" type="date" value={v.doc_date} onChange={(e) => setV({ ...v, doc_date: e.target.value })} /></Champ>
+          <Champ label="À conserver jusqu'au (facultatif)" aide={CONSERVATION[v.category]?.source || 'Durée à voir avec l\'expert'}><input className="input" type="date" value={v.retention_until || proposee || ''} onChange={(e) => setV({ ...v, retention_until: e.target.value })} /></Champ>
         </div>
         <Champ label="Titre"><input className="input" value={v.title} onChange={(e) => setV({ ...v, title: e.target.value })} placeholder={CATEGORIES_DOC[v.category]?.label} /></Champ>
         {!imposee && peutRestreints ? (
@@ -153,7 +156,7 @@ export function DocumentsFiche({ companyId, personId, peutGerer = false, peutRes
               <button type="button" className="flex-1 min-w-0 text-left" onClick={() => ouvrir(d)}>
                 <span className="block font-semibold text-ui truncate">{d.title}</span>
                 <span className="block text-ui-sm text-gray-600">
-                  {[CATEGORIES_DOC[d.category]?.label, fr(d.doc_date || d.created_at), taille(d.size_bytes)].filter(Boolean).join(' · ')}
+                  {[CATEGORIES_DOC[d.category]?.label, fr(d.doc_date || d.created_at), taille(d.size_bytes), d.retention_until ? `à conserver jusqu'au ${fr(d.retention_until)}` : null].filter(Boolean).join(' · ')}
                 </span>
               </button>
               {d.confidentiality !== 'normal' && <span className={`badge ${c.badge} flex-none`} title={c.aide}><Lock className="w-3 h-3" aria-hidden="true" />{c.label}</span>}
