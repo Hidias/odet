@@ -194,6 +194,12 @@ function SignaturePad({ value, onChange, onClear }) {
 // ============================================================
 // MAIN COMPONENT
 // ============================================================
+// Cases à remplir en couleur (retour de Léandra du 16/11) : une case vide nécessaire au devis ressort, elle redevient
+// normale dès qu'elle est remplie. Au niveau du module (correctif du 04/12) : déclarée dans le composant après son
+// « return », elle n'était jamais initialisée et la construction la retirait, d'où « qe is not defined » à l'ouverture
+// d'un devis en saisie.
+const aRemplir = (v) => (String(v ?? '').trim() === '' ? ' bg-[rgb(var(--c-warning-bg))] border-[rgb(var(--c-warning))]' : '')
+
 export default function Quotes() {
   const { createSession, trainers: storeTrainers, fetchTrainers, organization, fetchOrganization } = useDataStore()
   useEffect(() => { if (!organization) fetchOrganization() }, [])
@@ -1856,10 +1862,6 @@ export default function Quotes() {
       </div>
     )
   }
-
-  // Cases à remplir en couleur (retour de Léandra du 16/11) : une case vide nécessaire au devis ressort, elle redevient
-  // normale dès qu'elle est remplie ; la saisie suivante se voit d'un coup d'œil
-  const aRemplir = (v) => (String(v ?? '').trim() === '' ? ' bg-[rgb(var(--c-warning-bg))] border-[rgb(var(--c-warning))]' : '')
 
   function renderForm() {
     const totals = calcTotals(items, currentQuote.discount_percent, currentQuote.tva_rate, currentQuote.tva_applicable)
