@@ -1,5 +1,6 @@
 import { requireRight, requireUser, clientDeLAppelant, MANAGERS } from './_lib/auth.js'
 import { withErrorLog } from './_lib/errors.js'
+import { messageMotDePasse } from '../src/core/auth/messageMotDePasse.js'
 import { getSupabaseAdmin, getMailer, sendWithRetry, getOrg, getSender, buildSignatureHTML, boutonHTML, expediteur } from './_lib/mailer.js'
 
 // Espace entreprise avec compte (lot 2, 0046).
@@ -230,7 +231,7 @@ async function creerCompte(req, res) {
     email, password: motDePasse, email_confirm: true,
     user_metadata: { role: 'entreprise', first_name: contact.first_name || null, last_name: contact.last_name || null },
   })
-  if (e1 || !cree?.user?.id) return res.status(400).json({ error: e1?.message || 'Compte non créé' })
+  if (e1 || !cree?.user?.id) return res.status(400).json({ error: e1 ? messageMotDePasse(e1, 'Compte non créé') : 'Compte non créé' })
   const profileId = cree.user.id
   const { data: prof } = await admin.from('profiles').select('id, role').eq('id', profileId).maybeSingle()
   if (!prof || prof.role !== 'entreprise') {

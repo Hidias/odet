@@ -6,6 +6,7 @@ import { useNavigate } from 'react-router-dom'
 import { X, KeyRound, UserPlus, Smartphone, ShieldCheck, Loader2 } from 'lucide-react'
 import { supabase } from '../../../core/supabase'
 import { motifCode, motifMotDePasse } from '../../../core/portail/appareil'
+import { messageMotDePasse } from '../../../core/auth/messageMotDePasse'
 
 const quand = (d) => (d ? new Date(d).toLocaleString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '')
 
@@ -92,7 +93,7 @@ export default function SecuriteEspace({ mode, token, code, infos = null, appare
     setBusy('mdp'); setMsg(null)
     const { error } = await supabase.auth.updateUser({ password: mdp.a })
     setBusy(null)
-    if (error) { setMsg({ ok: false, texte: error.message }); return }
+    if (error) { setMsg({ ok: false, texte: messageMotDePasse(error) }); return }
     setMdp({ a: '', b: '' })
     setMsg({ ok: true, texte: 'Mot de passe changé.' })
   }
