@@ -110,3 +110,15 @@ describe('Messages préparés et agenda', () => {
     expect(contenuIcsEntretien({ id: 'e2' }, { candidature: a })).toBeNull()
   })
 })
+
+describe('Conservation des documents du personnel', async () => {
+  const { finConservationDoc, CONSERVATION } = await import('../src/modules/rh/lib/rhDocuments')
+  it('bulletin : 5 ans après la date du document (L3243-4)', () => {
+    expect(finConservationDoc('bulletin', '2026-11-30')).toBe('2031-11-30')
+    expect(CONSERVATION.bulletin.source).toMatch(/L3243-4/)
+  })
+  it('autres catégories : aucune durée inventée', () => {
+    expect(finConservationDoc('contrat', '2026-11-30')).toBeNull()
+    expect(finConservationDoc('sante', '2026-11-30')).toBeNull()
+  })
+})

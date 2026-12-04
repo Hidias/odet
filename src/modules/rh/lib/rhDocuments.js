@@ -107,12 +107,26 @@ export function nomFichierSur(nom) {
 }
 
 // ─── Documents ───
+// Durées de conservation sourcées (lues le 04/12/2026). Seules les catégories dont la durée est fixée par un texte ont
+// une date proposée ; les autres se règlent à la main (« À conserver jusqu'au »), à voir avec l'expert : le référentiel
+// CNIL du 02/04/2026 garde le dossier pendant la relation de travail, puis dans la limite du délai de prescription.
+export const CONSERVATION = {
+  bulletin: { ans: 5, source: 'Code du travail, L3243-4 : double du bulletin de paie conservé cinq ans' },
+}
+/** Date de fin de conservation proposée (AAAA-MM-JJ) à partir de la date du document, ou null */
+export function finConservationDoc(category, docDate, aujourdhui = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' })) {
+  const r = CONSERVATION[category]
+  if (!r) return null
+  const d = new Date(`${String(docDate || aujourdhui).slice(0, 10)}T12:00:00`)
+  d.setFullYear(d.getFullYear() + r.ans)
+  return d.toLocaleDateString('sv-SE')
+}
 export const chargerDocuments = async (personId) => must(await supabase.from('hr_documents')
-  .select('id, person_id, company_id, category, confidentiality, title, doc_date, file_name, mime_type, size_bytes, created_at')
+  .select('id, person_id, company_id, category, confidentiality, title, doc_date, retention_until, file_name, mime_type, size_bytes, created_at')
   .eq('person_id', personId).order('doc_date', { ascending: false, nullsFirst: false }).order('created_at', { ascending: false }))
 
 /** Dépose le fichier puis enregistre le document ; en cas de refus de la base, le fichier est retiré */
-export async function deposerDocument({ companyId, personId, file, category, confidentiality, title, docDate = null, employmentId = null, generatedFrom = null, contentSha256 = null }) {
+export async function deposerDocument({ companyId, personId, file, category, confidentiality, title, docDate = null, employmentId = null, generatedFrom = null, contentSha256 = null, retentionUntil = undefined }) {
   if (!file) throw new Error('Choisissez un fichier')
   if (file.size > TAILLE_MAX) throw new Error('Fichier trop lourd (15 Mo au plus)')
   const id = crypto.randomUUID()
@@ -121,6 +135,8 @@ export async function deposerDocument({ companyId, personId, file, category, con
   const { data, error } = await supabase.from('hr_documents').insert({
     id, company_id: companyId, person_id: personId, employment_id: employmentId, category, confidentiality,
     title: title?.trim() || CATEGORIES_DOC[category]?.label || file.name, doc_date: docDate || null,
+    // Fin de conservation : saisie, sinon proposée pour les catégories à durée fixée par un texte
+    retention_until: retentionUntil === undefined ? finConservationDoc(category, docDate) : (retentionUntil || null),
     file_path: path, file_name: file.name, mime_type: file.type || null, size_bytes: file.size,
     // Contrat ou avenant généré (0525) : modèle d'origine et empreinte du PDF
     ...(generatedFrom ? { generated_from: generatedFrom, content_sha256: contentSha256 } : {}),
@@ -145,6 +161,11 @@ export async function ouvrirDocument(id) {
     throw e
   }
 }
+
+export const modifierConservation = async (id, date) => enregistrerOuLever(supabase.from('hr_documents').update({ retention_until: date || null }).eq('id', id))
+/** Documents dont la fin de conservation est passée (lus selon les droits de chacun) */
+export const chargerDocumentsAEffacer = async (aujourdhui = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' })) => must(await supabase.from('hr_documents')
+  .select('id, person_id, category, title, doc_date, retention_until, file_name').lte('retention_until', aujourdhui).order('retention_until'))
 
 /** Efface le fichier puis la ligne : le stockage ne laisse effacer un fichier que tant que sa ligne est lisible (0303) */
 export async function supprimerDocument(doc) {
