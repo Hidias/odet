@@ -25,7 +25,7 @@ export class PageErrorBoundary extends Component {
 
   render() {
     if (!this.state.error) return this.props.children
-    const isPublic = /^#\/(portail|entreprise|reclamation)/.test(window.location.hash || '')
+    const isPublic = /^#\/(portail|entreprise|reclamation|recrutement)/.test(window.location.hash || '')
     return (
       <div className="min-h-[60vh] flex items-center justify-center p-6">
         <div className="card max-w-md w-full text-center space-y-4">

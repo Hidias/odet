@@ -1358,6 +1358,17 @@ tdx('0536', 'client_number_sequences', sel=f"company_id in {societes('clients.fi
 # que l'étape direction ne voyait pas la demande qu'elle doit valider (point d'attention de V97).
 tdx('0537', 'hr_absence_requests', sel=f"({_RH_DOS} or {_RH_VAL} or company_id in {societes('rh.absences.direction')} or person_id in (select app.hr_mes_personnes()) or {_RH_EQ})")
 
+# Recrutement (0539, 04/12, choix de H) : la RH suit (offres, candidatures, entretiens, propositions), la direction
+# décide (publication d'une offre, validation d'une proposition : contrôlées par les fonctions de 0539). Fichiers des
+# candidats : déposés par la page publique (fonction) ou par qui suit, jamais modifiés.
+_REC = f"(company_id in {societes('rh.recrutement.suivre')} or company_id in {societes('rh.recrutement.decider')})"
+_REC_SUIVRE = f"company_id in {societes('rh.recrutement.suivre')}"
+tdx('0539', 'hr_job_offers', sel=_REC, ins=_REC, upd=_REC, dele=_REC)
+tdx('0539', 'hr_applications', sel=_REC, ins=_REC, upd=_REC, dele=_REC)
+tdx('0539', 'hr_application_files', sel=_REC, ins=_REC_SUIVRE, dele=_REC)
+tdx('0539', 'hr_interviews', sel=_REC, ins=_REC, upd=_REC, dele=_REC)
+tdx('0539', 'hr_hiring_proposals', sel=_REC, ins=_REC_SUIVRE, upd=_REC, dele=_REC_SUIVRE)
+
 # EPI remis au personnel (0394, liste unique A5) : lus par la RH et par la personne elle-même, remis et modifiés par
 # qui gère les dossiers du personnel ; la sortie du stock se fait par la base à la remise.
 tdx('0394', 'hr_ppe_handovers', sel=f"({_RH_DOS} or {_RH_MOI})", ins=_RH_GER, upd=_RH_GER, dele=_RH_GER)
