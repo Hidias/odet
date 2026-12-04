@@ -38,6 +38,7 @@ import Affichages from './Affichages'
 import AccueilSecuriteFiche from './AccueilSecurite'
 import ContratEcrit from './ContratEcrit'
 import ModelesContrats from './ModelesContrats'
+import Recrutement from './Recrutement'
 import { MOTIFS_CDD, estRemplacement, sansTermePermis } from '../lib/rhContrats'
 import { chargerPostes, emploiDuContrat } from '../lib/rhPostes'
 import { EntretiensFiche, ListesFiche } from './EntretiensListes'
@@ -761,6 +762,10 @@ export default function Personnel() {
   const peutRestreints = can('rh.documents.restreints') === true
   // Contrats et avenants (0525) : RH, Super administrateur, Direction
   const peutContratsVoir = can('rh.contrats.voir') === true
+  // Recrutement (0539) : la RH suit, la direction décide
+  const peutRecrutementSuivre = can('rh.recrutement.suivre') === true
+  const peutRecrutementDecider = can('rh.recrutement.decider') === true
+  const peutRecrutement = peutRecrutementSuivre || peutRecrutementDecider
   const chemin = location.pathname.replace(/^\/collaborateurs\/?/, '').split('/')[0]
   const [responsable, setResponsable] = useState(false)
   const [responsableConnu, setResponsableConnu] = useState(false)
@@ -769,7 +774,7 @@ export default function Personnel() {
   const peutValiderAbs = peutValider || responsable
   const peutValiderHeures = can('rh.heures.valider') === true || responsable
   const peutTableau = peutVoirTout || peutValiderAbs || peutValiderHeures
-  const ONGLETS = ['tableau', 'mon-espace', 'annuaire', 'absences', 'heures', 'equipes', 'postes', 'affichages', 'contrats', 'horaires', 'registre']
+  const ONGLETS = ['tableau', 'mon-espace', 'annuaire', 'absences', 'heures', 'equipes', 'postes', 'affichages', 'contrats', 'horaires', 'registre', 'recrutement']
   const onglet = ONGLETS.includes(chemin) ? chemin : 'annuaire'
   const enFiche = chemin && !ONGLETS.includes(chemin)
   // Technicien de terrain : seulement « Mon espace » (les autres onglets lui sont fermés)
@@ -782,6 +787,7 @@ export default function Personnel() {
     ...(peutVoirTout || peutConfigurer ? [{ id: 'postes', label: 'Postes et titres' }, { id: 'affichages', label: 'Affichages' }, { id: 'contrats', label: 'Contrats' }] : []),
     { id: 'horaires', label: 'Horaires' },
     ...(peutVoirTout ? [{ id: 'registre', label: 'Registre et paie' }] : []),
+    ...(peutRecrutement ? [{ id: 'recrutement', label: 'Recrutement' }] : []),
   ]
 
   return (
@@ -808,6 +814,7 @@ export default function Personnel() {
         {(peutVoirTout || peutConfigurer) && <Route path="postes" element={<Postes peutConfigurer={peutConfigurer} />} />}
         {(peutVoirTout || peutConfigurer) && <Route path="contrats" element={<ModelesContrats peutConfigurer={peutConfigurer} />} />}
         {(peutVoirTout || peutConfigurer) && <Route path="affichages" element={<Affichages peutGerer={peutGerer} peutConfigurer={peutConfigurer} />} />}
+        {peutRecrutement && <Route path="recrutement" element={<Recrutement peutSuivre={peutRecrutementSuivre} peutDecider={peutRecrutementDecider} peutConfigurer={peutConfigurer} />} />}
         <Route path="horaires" element={<div className="space-y-6"><Horaires peutConfigurer={peutConfigurer} /><JoursFeries peutConfigurer={peutConfigurer} /></div>} />
         <Route path=":id" element={<FichePersonne peutGerer={peutGerer} peutSalaires={peutSalaires} peutRestreints={peutRestreints} peutContratsVoir={peutContratsVoir} />} />
       </Routes>

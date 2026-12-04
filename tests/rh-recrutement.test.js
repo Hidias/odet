@@ -1,0 +1,65 @@
+// Recrutement (0539) : contrôles de l'offre, de la proposition, du CV, rangement par étape, conservation
+import { describe, it, expect } from 'vitest'
+import { controlerOffre, controlerProposition, erreurFichierCv, parEtape, texteConservation, finConservation, nomCandidat, ETAPES } from '../src/modules/rh/lib/rhRecrutement'
+
+describe('Contrôles d\'une offre', () => {
+  const base = { title: 'Technicien de maintenance (H/F)', missions: 'Vérifier les extincteurs', salary: '[montant]' }
+  it('offre correcte : ni erreur ni point d\'attention', () => {
+    expect(controlerOffre(base)).toEqual({ erreurs: [], attention: [] })
+  })
+  it('limite d\'âge : erreur (L5331-2)', () => {
+    expect(controlerOffre({ ...base, profile: 'Candidat de moins de 30 ans' }).erreurs.join()).toMatch(/L5331-2/)
+    expect(controlerOffre({ ...base, profile: '25 ans maximum' }).erreurs.join()).toMatch(/L5331-2/)
+    expect(controlerOffre({ ...base, profile: 'Âge maximum : 40' }).erreurs.join()).toMatch(/L5331-2/)
+  })
+  it('critère discriminatoire : erreur (L1132-1)', () => {
+    expect(controlerOffre({ ...base, profile: 'Bonne présentation exigée' }).erreurs.join()).toMatch(/L1132-1/)
+  })
+  it('sans H/F ni rémunération : points d\'attention seulement', () => {
+    const c = controlerOffre({ title: 'Technicien', missions: 'x' })
+    expect(c.erreurs).toEqual([])
+    expect(c.attention.join()).toMatch(/H\/F/)
+    expect(c.attention.join()).toMatch(/Rémunération/)
+  })
+  it('anglicismes : rappel du français (L5331-4)', () => {
+    expect(controlerOffre({ ...base, missions: 'Reporting au manager' }).attention.join()).toMatch(/L5331-4.*reporting|L5331-4.*manager/)
+  })
+  it('missions vides : erreur', () => {
+    expect(controlerOffre({ title: 'Technicien (H/F)', missions: ' ' }).erreurs).toContain('Missions à décrire')
+  })
+})
+
+describe('Contrôles d\'une proposition', () => {
+  const p = { job_title: 'Technicien', start_on: '2027-01-04', salary: '[montant]', reply_by: '2026-12-20', contract_type: 'cdi' }
+  it('complète : aucune erreur', () => expect(controlerProposition(p, '2026-12-04')).toEqual([]))
+  it('délai de réponse obligatoire et à venir', () => {
+    expect(controlerProposition({ ...p, reply_by: '' }, '2026-12-04')).toContain('Délai de réponse obligatoire')
+    expect(controlerProposition({ ...p, reply_by: '2026-12-01' }, '2026-12-04')).toContain('Le délai de réponse est déjà passé')
+  })
+  it('CDD : fin obligatoire et après le début', () => {
+    expect(controlerProposition({ ...p, contract_type: 'cdd' }, '2026-12-04')).toContain('Date de fin du CDD à indiquer')
+    expect(controlerProposition({ ...p, contract_type: 'cdd', end_on: '2026-12-31' }, '2026-12-04')).toContain('La fin est avant le début')
+  })
+})
+
+describe('CV, étapes, conservation', () => {
+  it('fichier : type et taille', () => {
+    expect(erreurFichierCv({ type: 'application/pdf', size: 1000 })).toBeNull()
+    expect(erreurFichierCv({ type: 'application/zip', size: 1000 })).toMatch(/PDF/)
+    expect(erreurFichierCv({ type: 'application/pdf', size: 4 * 1024 * 1024 })).toMatch(/3 Mo/)
+    expect(erreurFichierCv(null)).toBeNull()
+  })
+  it('rangement par étape, plus récentes d\'abord, toutes les colonnes présentes', () => {
+    const r = parEtape([{ id: 1, stage: 'recue', created_at: '2026-12-01' }, { id: 2, stage: 'recue', created_at: '2026-12-03' }, { id: 3, stage: 'entretien', created_at: '2026-12-02' }])
+    expect(Object.keys(r)).toEqual(ETAPES.map((e) => e.id))
+    expect(r.recue.map((a) => a.id)).toEqual([2, 1])
+    expect(r.entretien).toHaveLength(1)
+  })
+  it('conservation : archive 5 ans après le poste pourvu, vivier 2 ans après le dernier contact', () => {
+    expect(finConservation('2026-12-04T10:00:00Z')).toBe('04/12/2031')
+    expect(texteConservation({ archived_at: '2026-12-10T10:00:00Z' }, { status: 'pourvue', closed_at: '2026-12-04T10:00:00Z' })).toMatch(/04\/12\/2031, 5 ans après le poste pourvu/)
+    expect(texteConservation({ talent_pool: true, last_contact_at: '2026-12-04T10:00:00Z' })).toMatch(/04\/12\/2028/)
+    expect(texteConservation({})).toMatch(/archivée 5 ans/)
+  })
+  it('nom lisible', () => expect(nomCandidat({ first_name: 'Léa', last_name: 'Martin' })).toBe('Léa MARTIN'))
+})

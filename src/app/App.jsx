@@ -103,6 +103,7 @@ const SuiviTelephone = lazy(importSur(() => import('../modules/suivi/pages/Suivi
 const TraineePortal = lazy(importSur(() => import('../modules/portail/pages/TraineePortal')))
 const PublicReclamation = lazy(importSur(() => import('../modules/portail/pages/Reclamation')))
 const CalendrierPublic = lazy(importSur(() => import('../modules/portail/pages/CalendrierPublic')))
+const NousRecrutons = lazy(importSur(() => import('../modules/portail/pages/NousRecrutons')))
 const ClientPortal = lazy(importSur(() => import('../modules/portail/pages/ClientPortal')))
 const EspaceClientConnexion = lazy(importSur(() => import('../modules/portail/pages/EspaceClientConnexion')))
 
@@ -268,6 +269,8 @@ export default function App() {
           <Route path="/reclamation" element={<PublicReclamation />} />
           {/* Calendrier public des sessions inter (0419) */}
           <Route path="/calendrier" element={<CalendrierPublic />} />
+          {/* Offres d'emploi et candidature en ligne (0539) */}
+          <Route path="/recrutement" element={<NousRecrutons />} />
 
           <Route path="/portail/:token" element={<TraineePortal />} />
           <Route path="/entreprise/:token" element={<ClientPortal />} />
