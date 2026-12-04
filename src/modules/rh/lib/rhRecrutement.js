@@ -197,7 +197,7 @@ export async function enregistrerEntretien(e) {
 export const supprimerEntretien = async (id) => enregistrerOuLever(supabase.from('hr_interviews').delete().eq('id', id))
 
 export const chargerPropositions = async (applicationId) => must(await supabase.from('hr_hiring_proposals')
-  .select('id, application_id, form, contract_type, job_id, job_title, start_on, end_on, weekly_hours, salary, work_place, trial_period, reply_by, status, proposed_by, decided_by, decided_at, decision_note, sent_on, answered_on, person_id, employment_id, created_at')
+  .select('id, application_id, form, contract_type, job_id, job_title, qualification, candidate_address, notice_period, start_on, end_on, weekly_hours, salary, work_place, trial_period, reply_by, status, proposed_by, decided_by, decided_at, decision_note, sent_on, answered_on, person_id, employment_id, created_at')
   .eq('application_id', applicationId).order('created_at', { ascending: false }))
 
 /** Propositions qui attendent la direction (tableau du recrutement) */
@@ -210,6 +210,8 @@ export async function enregistrerProposition(p) {
     start_on: p.start_on, end_on: p.end_on || null, weekly_hours: p.weekly_hours ? Number(p.weekly_hours) : null,
     salary: String(p.salary || '').trim(), work_place: String(p.work_place || '').trim() || null,
     trial_period: String(p.trial_period || '').trim() || null, reply_by: p.reply_by,
+    qualification: String(p.qualification || '').trim() || null, candidate_address: String(p.candidate_address || '').trim() || null,
+    notice_period: String(p.notice_period || '').trim() || null,
   }
   if (p.id) return (await enregistrerOuLever(supabase.from('hr_hiring_proposals').update(ligne).eq('id', p.id)))[0]
   return must(await supabase.from('hr_hiring_proposals').insert({ ...ligne, application_id: p.application_id }).select('id').single())
@@ -232,4 +234,120 @@ export const chargerQuestionsPostes = async () => must(await supabase.from('hr_j
 export async function enregistrerQuestionsPoste(jobId, questions) {
   const q = (questions || []).map((x) => String(x || '').trim()).filter(Boolean).slice(0, 30)
   return enregistrerOuLever(supabase.from('hr_jobs').update({ interview_questions: q }).eq('id', jobId))
+}
+
+// ── Proposition en PDF (0540) : modèle « offre » ou « promesse » de la société, PROJET tant que l'expert n'a pas validé ──
+const frLong = (d) => (d ? new Date(`${String(d).slice(0, 10)}T12:00:00`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) : '')
+
+/** Valeurs des champs d'une proposition (mêmes noms que les modèles de contrat) */
+export function valeursProposition({ societe = {}, candidature = {}, p = {} } = {}) {
+  const adresse = (a, cp, ville) => [a, [cp, ville].filter(Boolean).join(' ')].filter((x) => x && String(x).trim()).join(', ')
+  const heures = p.weekly_hours ? `${String(Number(p.weekly_hours)).replace('.', ',')} heures par semaine.` : ''
+  return {
+    employeur_nom: societe.legal_name || '', employeur_forme: societe.legal_form || '', employeur_siren: societe.siren || '',
+    employeur_adresse: adresse(societe.address, societe.postal_code, societe.city),
+    candidat_nom: nomCandidat(candidature), candidat_adresse: String(p.candidate_address || '').trim(),
+    poste_intitule: String(p.job_title || '').trim(), qualification: String(p.qualification || '').trim(),
+    contrat_type: CONTRATS[p.contract_type] || '', date_debut: frLong(p.start_on), date_fin: frLong(p.end_on),
+    lieux_travail: String(p.work_place || '').trim(), duree_travail: heures, remuneration: String(p.salary || '').trim(),
+    essai: String(p.trial_period || '').trim(), preavis: String(p.notice_period || '').trim(), reponse_avant: frLong(p.reply_by),
+  }
+}
+export function conditionsProposition(p = {}) {
+  const c = new Set([p.end_on ? 'avec_fin' : 'sans_fin'])
+  if (String(p.trial_period || '').trim()) c.add('essai')
+  if (String(p.notice_period || '').trim()) c.add('preavis')
+  return c
+}
+export const kindProposition = (form) => (form === 'promesse' ? 'promesse_embauche' : 'offre_embauche')
+
+/** Prépare le PDF : modèle courant de la société, articles retenus, valeurs, mentions manquantes */
+export async function preparerProposition({ p, candidature, companyId }) {
+  const { chargerModeles, modeleCourant, chargerReglagesContrat, articlesRetenus, manquants } = await import('./rhContrats')
+  const modele = modeleCourant((await chargerModeles()).filter((m) => m.company_id === companyId), kindProposition(p.form))
+  if (!modele) return { erreur: 'Aucun modèle de proposition : posez les modèles de départ (Personnel › Contrats)' }
+  const { societe } = await chargerReglagesContrat(companyId)
+  const articles = articlesRetenus(modele, conditionsProposition(p))
+  const v = valeursProposition({ societe, candidature, p })
+  return { modele, articles, v, manque: manquants(articles, v), ville: societe.city || '' }
+}
+
+export async function telechargerPropositionPDF({ modele, articles, v, ville }) {
+  const [{ default: jsPDF }, { startDocument }, { loadPdfOrg }, { orgHorsFormation }, { remplir }] = await Promise.all([
+    import('jspdf'), import('../../../core/pdf/layout'), import('../../../core/pdf/pdfOrg'), import('../../../core/org/orgUtils'), import('./rhContrats'),
+  ])
+  await import('jspdf-autotable')
+  const ORG = orgHorsFormation(await loadPdfOrg(true))
+  const doc = new jsPDF({ compress: true })
+  const projet = modele.status !== 'valide'
+  const f = startDocument(doc, ORG, {
+    code: 'PRO', docLabel: modele.title, title: modele.title,
+    subtitle: projet ? 'PROJET, à faire valider par l\'expert : ne pas envoyer' : v.candidat_nom,
+  })
+  articles.forEach((a) => { f.section(a.titre); f.para(remplir(a.texte, v)) })
+  f.space(4)
+  f.para(`Fait à ${ville || '..................'}, le ${frLong(new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' }))}.`)
+  f.signatures([
+    { label: 'Pour l\'employeur', name: v.employeur_nom, hint: 'Nom, qualité et signature' },
+    { label: 'Réponse du candidat', name: v.candidat_nom, hint: '« Bon pour accord », date et signature' },
+  ])
+  f.finish()
+  if (projet) {
+    for (let pg = 1; pg <= doc.getNumberOfPages(); pg += 1) {
+      doc.setPage(pg)
+      if (doc.GState) doc.setGState(new doc.GState({ opacity: 0.15 }))
+      doc.setFontSize(90); doc.setTextColor(200, 30, 30)
+      doc.text('PROJET', 105, 170, { align: 'center', angle: 35 })
+      if (doc.GState) doc.setGState(new doc.GState({ opacity: 1 }))
+    }
+  }
+  const nom = `${modele.kind === 'promesse_embauche' ? 'promesse' : 'offre'}-embauche-${v.candidat_nom.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '')}${projet ? '-PROJET' : ''}.pdf`
+  doc.save(nom)
+  return { projet }
+}
+
+// ── Messages préparés (la personne les relit et les envoie de sa boîte : l'outil n'envoie rien) ──
+export function messageCandidat(type, { candidature, offre, entretien = null, societe = '' } = {}) {
+  const poste = offre?.title ? `le poste « ${offre.title} »` : 'une candidature spontanée'
+  const bonjour = `Bonjour ${candidature?.first_name || ''},`.replace(' ,', ',')
+  const signe = `\n\nCordialement,\n${societe || ''}`.trimEnd()
+  if (type === 'reception') {
+    return { objet: `Votre candidature${offre?.title ? ` : ${offre.title}` : ''}`, corps: `${bonjour}\n\nNous avons bien reçu votre candidature pour ${poste}. Nous l'étudions et revenons vers vous rapidement.${signe}` }
+  }
+  if (type === 'convocation') {
+    const quand = entretien?.planned_at ? new Date(entretien.planned_at).toLocaleString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Paris' }) : '[date et heure]'
+    return {
+      objet: `Entretien${offre?.title ? ` : ${offre.title}` : ''}`,
+      corps: `${bonjour}\n\nÀ la suite de votre candidature pour ${poste}, nous vous proposons un entretien le ${quand}${entretien?.place ? `, ${entretien.place}` : ''}.${entretien?.interviewers ? ` Vous serez reçu(e) par ${entretien.interviewers}.` : ''}\n\nMerci de nous confirmer votre présence.${signe}`,
+    }
+  }
+  return {
+    objet: `Votre candidature${offre?.title ? ` : ${offre.title}` : ''}`,
+    corps: `${bonjour}\n\nNous vous remercions de l'intérêt porté à ${societe || 'notre entreprise'} et du temps consacré à votre candidature pour ${poste}. Nous ne pouvons pas y donner une suite favorable.${candidature?.talent_pool ? ' Comme vous l\'avez accepté, nous gardons votre candidature pour d\'autres postes, deux ans au plus.' : ''}\n\nNous vous souhaitons une bonne continuation.${signe}`,
+  }
+}
+export const lienMail = (email, { objet, corps }) => `mailto:${encodeURIComponent(email || '')}?subject=${encodeURIComponent(objet)}&body=${encodeURIComponent(corps)}`
+
+// ── Entretien dans l'agenda (.ics) ──
+const icsDate = (d) => new Date(d).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '')
+const icsTexte = (t) => String(t || '').replace(/\\/g, '\\\\').replace(/;/g, '\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n')
+export function contenuIcsEntretien(entretien, { candidature, offre, duree = 60, maintenant = new Date() } = {}) {
+  if (!entretien?.planned_at) return null
+  const debut = new Date(entretien.planned_at)
+  const fin = new Date(debut.getTime() + duree * 60000)
+  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//GLD Solutions//Recrutement//FR', 'BEGIN:VEVENT',
+    `UID:entretien-${entretien.id}@recrutement`, `DTSTAMP:${icsDate(maintenant)}`, `DTSTART:${icsDate(debut)}`, `DTEND:${icsDate(fin)}`,
+    `SUMMARY:${icsTexte(`Entretien : ${nomCandidat(candidature)}${offre?.title ? ` (${offre.title})` : ''}`)}`,
+    ...(entretien.place ? [`LOCATION:${icsTexte(entretien.place)}`] : []),
+    ...(entretien.interviewers ? [`DESCRIPTION:${icsTexte(`Avec ${entretien.interviewers}`)}`] : []),
+    'END:VEVENT', 'END:VCALENDAR'].join('\r\n')
+}
+export function telechargerIcsEntretien(entretien, opts) {
+  const c = contenuIcsEntretien(entretien, opts)
+  if (!c) throw new Error('Date de l\'entretien à fixer d\'abord')
+  const url = URL.createObjectURL(new Blob([c], { type: 'text/calendar;charset=utf-8' }))
+  const a = document.createElement('a')
+  a.href = url; a.download = `Entretien-${nomCandidat(opts?.candidature).replace(/\s+/g, '-')}.ics`
+  document.body.appendChild(a); a.click(); document.body.removeChild(a)
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
 }

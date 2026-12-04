@@ -1,6 +1,9 @@
 // Recrutement (0539) : contrôles de l'offre, de la proposition, du CV, rangement par étape, conservation
 import { describe, it, expect } from 'vitest'
-import { controlerOffre, controlerProposition, erreurFichierCv, parEtape, texteConservation, finConservation, nomCandidat, ETAPES } from '../src/modules/rh/lib/rhRecrutement'
+import {
+  controlerOffre, controlerProposition, erreurFichierCv, parEtape, texteConservation, finConservation, nomCandidat, ETAPES,
+  valeursProposition, conditionsProposition, kindProposition, messageCandidat, lienMail, contenuIcsEntretien,
+} from '../src/modules/rh/lib/rhRecrutement'
 
 describe('Contrôles d\'une offre', () => {
   const base = { title: 'Technicien de maintenance (H/F)', missions: 'Vérifier les extincteurs', salary: '[montant]' }
@@ -62,4 +65,48 @@ describe('CV, étapes, conservation', () => {
     expect(texteConservation({})).toMatch(/archivée 5 ans/)
   })
   it('nom lisible', () => expect(nomCandidat({ first_name: 'Léa', last_name: 'Martin' })).toBe('Léa MARTIN'))
+})
+
+
+describe('Proposition en PDF (0540)', () => {
+  const societe = { legal_name: 'SOCIETE ESSAI', legal_form: 'SARL', siren: '000000000', address: '1 rue', postal_code: '29000', city: 'Quimper' }
+  const candidature = { first_name: 'Léa', last_name: 'Martin' }
+  const p = { form: 'promesse', contract_type: 'cdd', job_title: 'Technicien', start_on: '2027-01-04', end_on: '2027-06-30', weekly_hours: 35, salary: '[montant]', reply_by: '2026-12-20', candidate_address: '2 rue, 29000 Quimper' }
+  it('valeurs : employeur, candidat, dates en toutes lettres, heures', () => {
+    const v = valeursProposition({ societe, candidature, p })
+    expect(v.candidat_nom).toBe('Léa MARTIN')
+    expect(v.employeur_adresse).toBe('1 rue, 29000 Quimper')
+    expect(v.date_debut).toBe('4 janvier 2027')
+    expect(v.duree_travail).toBe('35 heures par semaine.')
+    expect(v.contrat_type).toBe('CDD')
+  })
+  it('conditions : fin, essai et préavis seulement s\'ils sont remplis', () => {
+    expect([...conditionsProposition(p)]).toEqual(['avec_fin'])
+    expect([...conditionsProposition({ trial_period: '2 mois', notice_period: 'x' })].sort()).toEqual(['essai', 'preavis', 'sans_fin'])
+  })
+  it('modèle selon la forme', () => {
+    expect(kindProposition('promesse')).toBe('promesse_embauche')
+    expect(kindProposition('offre')).toBe('offre_embauche')
+  })
+})
+
+describe('Messages préparés et agenda', () => {
+  const a = { first_name: 'Léa', last_name: 'Martin', email: 'lea@invalid.test', talent_pool: true }
+  it('réponse négative : vouvoiement, vivier rappelé', () => {
+    const m = messageCandidat('refus', { candidature: a, offre: { title: 'Technicien (H/F)' }, societe: 'Société essai' })
+    expect(m.objet).toBe('Votre candidature : Technicien (H/F)')
+    expect(m.corps).toMatch(/^Bonjour Léa,/)
+    expect(m.corps).toMatch(/deux ans au plus/)
+    expect(m.corps).not.toMatch(/—/)
+  })
+  it('lien mailto encodé', () => {
+    expect(lienMail('lea@invalid.test', { objet: 'A B', corps: 'x\ny' })).toBe('mailto:lea%40invalid.test?subject=A%20B&body=x%0Ay')
+  })
+  it('fichier agenda : horaires en UTC, une heure, texte échappé', () => {
+    const c = contenuIcsEntretien({ id: 'e1', planned_at: '2026-12-08T09:00:00Z', place: 'Plomelin, atelier' }, { candidature: a, maintenant: new Date('2026-12-04T08:00:00Z') })
+    expect(c).toMatch(/DTSTART:20261208T090000Z/)
+    expect(c).toMatch(/DTEND:20261208T100000Z/)
+    expect(c).toMatch(/LOCATION:Plomelin\\, atelier/)
+    expect(contenuIcsEntretien({ id: 'e2' }, { candidature: a })).toBeNull()
+  })
 })
