@@ -390,7 +390,7 @@ function CandidatureSheet({ candidature: a, offres, postes, peutSuivre, peutDeci
               </div>
               {e.interviewers && <p className="text-ui-sm text-gray-600">Avec {e.interviewers}</p>}
               {e.notes && <p className="text-ui-sm whitespace-pre-line">{e.notes}</p>}
-              {peutSuivre && <div className="flex gap-2">
+              {ecrit && <div className="flex gap-2">
                 <button type="button" className="btn btn-ghost btn-sm min-h-[44px]" onClick={() => setEdite(e.id)}>Ouvrir</button>
                 <button type="button" className="btn btn-ghost btn-sm min-h-[44px]" aria-label="Supprimer l'entretien"
                   onClick={async () => { if (await confirmer('Supprimer cet entretien ?')) { try { await supprimerEntretien(e.id); maj() } catch (er) { toast.error(er.message) } } }}><Trash2 className="w-4 h-4" /></button>
