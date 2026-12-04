@@ -7,15 +7,15 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import toast from 'react-hot-toast'
-import { Check, X, CalendarClock, UserX, Plane, Hourglass } from 'lucide-react'
+import { Check, X, CalendarClock, UserX, Plane, Hourglass, Trash2 } from 'lucide-react'
 import { Spinner } from '../../../ui/EmptyState'
-import { demander } from '../../../ui/Confirm'
+import { demander, confirmer } from '../../../ui/Confirm'
 import {
   nomComplet, heures, ajouterJours, chargerAnnuaire, chargerDemandes, chargerSemainesAValider, chargerAbsencesPeriode,
   chargerMaFiche, deciderAbsence,
   avecEtapes, enAttente,
 } from '../lib/rhData'
-import { etatEcheance, chargerEcheances, chargerVigilance } from '../lib/rhDocuments'
+import { etatEcheance, chargerEcheances, chargerVigilance, chargerDocumentsAEffacer, supprimerDocument, CATEGORIES_DOC } from '../lib/rhDocuments'
 
 const fr = (d) => (d ? new Date(`${String(d).slice(0, 10)}T12:00:00`).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' }) : '')
 const jours = (n) => `${String(n).replace('.', ',')} j`
@@ -52,7 +52,7 @@ export default function TableauRH({ peutValiderAbsences, peutValiderHeures, peut
 
   const charger = useCallback(async () => {
     try {
-      const [annuaire, fiche, demandes, semaines, absences, echeances, vigilance] = await Promise.all([
+      const [annuaire, fiche, demandes, semaines, absences, echeances, vigilance, aEffacer] = await Promise.all([
         // null = annuaire illisible (réseau, droits) : ne pas le confondre avec un annuaire vide
         chargerAnnuaire().catch(() => null),
         chargerMaFiche().catch(() => null),
@@ -61,6 +61,7 @@ export default function TableauRH({ peutValiderAbsences, peutValiderHeures, peut
         chargerAbsencesPeriode(aujourdhui, dans30).catch(() => []),
         chargerEcheances({ jusquAu: dans60 }).catch(() => []),
         peutRestreints ? chargerVigilance() : [],
+        peutGerer ? chargerDocumentsAEffacer().catch(() => []) : [],
       ])
       setD({
         annuaire,
@@ -69,9 +70,10 @@ export default function TableauRH({ peutValiderAbsences, peutValiderHeures, peut
         absences,
         echeances: echeances.filter((e) => e.kind !== 'fin_essai' || e.due_on >= aujourdhui),
         vigilance: vigilance || [],
+        aEffacer: aEffacer || [],
       })
     } catch (e) { toast.error(e.message) }
-  }, [peutValiderAbsences, peutValiderHeures, peutRestreints, aujourdhui, dans30, dans60])
+  }, [peutValiderAbsences, peutValiderHeures, peutRestreints, peutGerer, aujourdhui, dans30, dans60])
   useEffect(() => { charger() }, [charger])
 
   const noms = useMemo(() => Object.fromEntries((d?.annuaire || []).map((p) => [p.id, nomComplet(p)])), [d])
@@ -125,6 +127,25 @@ export default function TableauRH({ peutValiderAbsences, peutValiderHeures, peut
         <Chiffre label="Congés à venir" valeur={aVenir.length} aide="30 prochains jours" />
         <Chiffre label="Échéances" valeur={d.echeances.length} aide="dépassées ou à 60 jours" />
       </div>
+
+      {d.aEffacer.length > 0 && (
+        <Bloc titre="Fin de conservation : documents à effacer" icone={Trash2} compte={d.aEffacer.length}>
+          <ul className="divide-y divide-gray-100">
+            {d.aEffacer.map((doc) => (
+              <li key={doc.id} className="px-4 py-3 flex items-center gap-3 flex-wrap">
+                <div className="flex-1 min-w-[12rem]">
+                  <div className="font-semibold text-ui">{noms[doc.person_id] || 'Personne'} · {doc.title || CATEGORIES_DOC[doc.category]?.label}</div>
+                  <div className="text-ui-sm text-gray-600">À conserver jusqu'au {new Date(`${doc.retention_until}T12:00:00`).toLocaleDateString('fr-FR')}</div>
+                </div>
+                <button type="button" className="btn btn-secondary btn-sm min-h-[44px]" onClick={async () => {
+                  if (!(await confirmer(`Effacer définitivement « ${doc.title || doc.file_name} » ? Le fichier ne pourra pas être récupéré.`))) return
+                  try { await supprimerDocument(doc); toast.success('Document effacé'); charger() } catch (e) { toast.error(e.message) }
+                }}><Trash2 className="w-4 h-4" aria-hidden="true" />Effacer</button>
+              </li>
+            ))}
+          </ul>
+        </Bloc>
+      )}
 
       {d.vigilance.length > 0 && (
         <Bloc titre="Vigilance : inaptitudes et visites de reprise" icone={Hourglass} compte={d.vigilance.length}>
