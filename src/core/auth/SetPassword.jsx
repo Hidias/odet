@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Lock, Eye, EyeOff, CheckCircle, Loader2, AlertCircle } from 'lucide-react'
 import { supabase } from '../supabase'
+import { messageMotDePasse } from './messageMotDePasse'
 import { useBranding, brandLogo, appIcon } from '../branding/BrandingProvider'
 
 // Choix du mot de passe : après une invitation (mode 'welcome'), un lien de réinitialisation
@@ -63,7 +64,7 @@ export default function SetPassword({ mode = 'change', onDone }) {
     setBusy(true)
     const { error: err } = await supabase.auth.updateUser({ password: pw })
     setBusy(false)
-    if (err) return setError(err.message)
+    if (err) return setError(messageMotDePasse(err))
     setDone(true)
   }
 
