@@ -123,13 +123,13 @@ export default function ModelesContrats({ peutConfigurer }) {
   useEffect(() => { charger() }, [charger])
   if (enVueGroupe() || !companyId) return <EmptyState icon={FileText} title="Choisissez une société" compact>Les contrats se règlent société par société.</EmptyState>
   if (!modeles) return <Spinner />
-  const manque = ['cdi', 'cdd', 'avenant'].filter((k) => !modeles.some((m) => m.kind === k && m.company_id === companyId))
+  const manque = ['cdi', 'cdd', 'avenant', 'offre_embauche', 'promesse_embauche'].filter((k) => !modeles.some((m) => m.kind === k && m.company_id === companyId))
   return (
     <div className="space-y-4">
       <Reglages companyId={companyId} peutConfigurer={peutConfigurer} />
       <section className="card space-y-2">
         <h2 className="section-title">Modèles</h2>
-        <p className="text-ui-sm text-gray-600">Base proposée : seulement les mentions imposées par le Code du travail, avec les renvois aux textes permis par l'article R1221-35. Faites-la valider par votre avocat avant tout usage.</p>
+        <p className="text-ui-sm text-gray-600">Base proposée : seulement les mentions imposées par le Code du travail, avec les renvois aux textes permis par l'article R1221-35. Offre et promesse d'embauche : mentions de la fiche officielle F39588 (service-public.gouv.fr). Faites-les valider par votre avocat avant tout usage.</p>
         {manque.length > 0 && peutConfigurer && (
           <button type="button" className="btn btn-secondary btn-sm min-h-[44px]" onClick={async () => {
             try { await poserModeles(companyId); charger() } catch (e) { toast.error(e.message) }

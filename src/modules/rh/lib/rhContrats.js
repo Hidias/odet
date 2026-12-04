@@ -37,7 +37,7 @@ export const estRemplacement = (motif) => String(motif || '').startsWith('rempla
 export const SANS_TERME = ['remplacement_absence', 'remplacement_suspension', 'remplacement_attente_cdi', 'saisonnier', 'remplacement_chef_entreprise']
 export const sansTermePermis = (motif) => SANS_TERME.includes(motif)
 
-export const TYPES_MODELE = { cdi: 'CDI', cdd: 'CDD', avenant: 'Avenant' }
+export const TYPES_MODELE = { cdi: 'CDI', cdd: 'CDD', avenant: 'Avenant', offre_embauche: 'Offre d\'embauche', promesse_embauche: 'Promesse d\'embauche' }
 /** Type de modèle d'un contrat ; null : contrat sans modèle (apprentissage, stage, intérim...) */
 export const modelePour = (contractType) => (contractType === 'cdi' || contractType === 'cdd' ? contractType : null)
 
@@ -71,6 +71,12 @@ export const CHAMPS = {
   contrat_type: 'Type du contrat',
   avenant_objet: 'Objet de l\'avenant',
   avenant_date_effet: 'Date d\'effet de l\'avenant',
+  // Proposition d'embauche (0540)
+  candidat_nom: 'Nom du candidat',
+  candidat_adresse: 'Adresse du candidat (proposition)',
+  essai: 'Période d\'essai',
+  preavis: 'Préavis',
+  reponse_avant: 'Date limite de réponse',
 }
 
 /** Conditions des articles (clé « si » des modèles) */

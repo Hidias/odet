@@ -4,12 +4,14 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import toast from 'react-hot-toast'
-import { Briefcase, ExternalLink, FileText, Plus, Trash2, UserPlus } from 'lucide-react'
+import { Briefcase, CalendarPlus, ExternalLink, FileDown, FileText, Mail, Plus, Trash2, UserPlus } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { EmptyState, Spinner } from '../../../ui/EmptyState'
 import { Sheet } from '../../../ui/Sheet'
 import { confirmer } from '../../../ui/Confirm'
-import { enVueGroupe } from '../../../core/company/societes'
+import { enVueGroupe, societeActive } from '../../../core/company/societes'
+import { useAuthStore } from '../../../core/store'
+import { useBranding } from '../../../core/branding/BrandingProvider'
 import { chargerPostes } from '../lib/rhPostes'
 import {
   ETAPES, ETAPES_MANUELLES, CONTRATS, STATUTS_OFFRE, AVIS, FORMES, STATUTS_PROPOSITION,
@@ -19,6 +21,7 @@ import {
   chargerEntretiens, enregistrerEntretien, supprimerEntretien,
   chargerPropositions, chargerPropositionsAValider, enregistrerProposition, supprimerProposition, deciderProposition, suivreProposition,
   chargerReglagesRecrutement, enregistrerReglagesRecrutement, enregistrerQuestionsPoste, chargerQuestionsPostes,
+  preparerProposition, telechargerPropositionPDF, messageCandidat, lienMail, telechargerIcsEntretien,
 } from '../lib/rhRecrutement'
 
 const aujourdhui = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' })
@@ -199,7 +202,7 @@ function PropositionForm({ candidature, offre, postes, onSaved, onCancel }) {
     application_id: candidature.id, form: 'offre', contract_type: offre?.contract_type || 'cdi', job_id: offre?.job_id || '',
     job_title: poste?.name || String(offre?.title || '').replace(/\s*\((h\s*\/\s*f|f\s*\/\s*h)\)\s*$/i, ''),
     start_on: offre?.start_on || '', end_on: '', weekly_hours: '', salary: offre?.salary || '', work_place: offre?.location || '',
-    trial_period: '', reply_by: '',
+    trial_period: '', reply_by: '', qualification: '', candidate_address: '', notice_period: '',
   })
   const [busy, setBusy] = useState(false)
   const erreurs = controlerProposition(v, aujourdhui())
@@ -235,6 +238,9 @@ function PropositionForm({ candidature, offre, postes, onSaved, onCancel }) {
         <Champ label="Heures par semaine"><input className="input" type="number" min="1" max="60" step="0.5" value={v.weekly_hours} onChange={(e) => setV({ ...v, weekly_hours: e.target.value })} /></Champ>
         <Champ label="Lieu de travail"><input className="input" maxLength={300} value={v.work_place} onChange={(e) => setV({ ...v, work_place: e.target.value })} /></Champ>
         <Champ label="Période d'essai"><input className="input" maxLength={200} value={v.trial_period} onChange={(e) => setV({ ...v, trial_period: e.target.value })} /></Champ>
+        <Champ label="Qualification ou catégorie"><input className="input" maxLength={200} value={v.qualification} onChange={(e) => setV({ ...v, qualification: e.target.value })} /></Champ>
+        <Champ label="Préavis"><input className="input" maxLength={200} value={v.notice_period} onChange={(e) => setV({ ...v, notice_period: e.target.value })} placeholder="Selon la convention collective" /></Champ>
+        <Champ label="Adresse du candidat" className="sm:col-span-2"><input className="input" maxLength={300} value={v.candidate_address} onChange={(e) => setV({ ...v, candidate_address: e.target.value })} /></Champ>
         <Champ label="Réponse attendue avant le"><input className="input" type="date" required min={aujourdhui()} value={v.reply_by} onChange={(e) => setV({ ...v, reply_by: e.target.value })} /></Champ>
       </div>
       {erreurs.length > 0 && <p className="text-ui-sm text-amber-900" role="status">{erreurs.join(' · ')}</p>}
@@ -246,8 +252,22 @@ function PropositionForm({ candidature, offre, postes, onSaved, onCancel }) {
   )
 }
 
-function PropositionCarte({ p, peutSuivre, peutDecider, onChange }) {
+function PropositionCarte({ p, candidature, peutSuivre, peutDecider, onChange }) {
   const [busy, setBusy] = useState(false)
+  const companyId = societeActive(useAuthStore((st) => st.societes))
+  const pdf = async () => {
+    setBusy(true)
+    try {
+      const prep = await preparerProposition({ p, candidature, companyId })
+      if (prep.erreur) toast.error(prep.erreur)
+      else if (prep.manque.length) toast.error(`À compléter : ${prep.manque.join(', ')}`)
+      else {
+        const r = await telechargerPropositionPDF(prep)
+        if (r.projet) toast('PDF « PROJET » : modèle pas encore validé par l\'expert, ne pas l\'envoyer', { duration: 6000 })
+      }
+    } catch (er) { toast.error(er.message) }
+    setBusy(false)
+  }
   const faire = async (fn, ok) => {
     setBusy(true)
     try { await fn(); if (ok) toast.success(ok); onChange() } catch (er) { toast.error(er.message) }
@@ -276,6 +296,7 @@ function PropositionCarte({ p, peutSuivre, peutDecider, onChange }) {
       {p.decision_note && <p className="text-ui-sm text-gray-600">Note : {p.decision_note}</p>}
       {p.status === 'acceptee' && p.person_id && <p className="text-ui-sm"><Link to={`/collaborateurs/${p.person_id}`}>Ouvrir la fiche du personnel</Link> : contrat brouillon à compléter, DPAE et accueil sécurité à faire.</p>}
       <div className="flex flex-wrap gap-2">
+        {!['refusee_direction', 'retiree'].includes(p.status) && <button type="button" className="btn btn-secondary btn-sm min-h-[44px]" disabled={busy} onClick={pdf}><FileDown className="w-4 h-4" />PDF</button>}
         {p.status === 'a_valider' && peutDecider && <>
           <button type="button" className="btn btn-primary btn-sm min-h-[44px]" disabled={busy} onClick={() => decider('valider')}>Valider (direction)</button>
           <button type="button" className="btn btn-secondary btn-sm min-h-[44px]" disabled={busy} onClick={() => decider('refuser')}>Refuser</button>
@@ -310,6 +331,9 @@ function CandidatureSheet({ candidature: a, offres, postes, peutSuivre, peutDeci
   const [notes, setNotes] = useState(a.notes || '')
   const offre = offres.find((o) => o.id === a.offer_id)
   const poste = postes.find((p) => p.id === offre?.job_id)
+  const { branding } = useBranding()
+  // Messages préparés : la personne relit et envoie de sa boîte (l'outil n'envoie rien)
+  const mail = (type, entretien = null) => lienMail(a.email, messageCandidat(type, { candidature: a, offre, entretien, societe: branding?.org_name || '' }))
   const charger = useCallback(() => {
     chargerEntretiens(a.id).then(setEntretiens).catch((e) => toast.error(e.message))
     chargerPropositions(a.id).then(setPropositions).catch((e) => toast.error(e.message))
@@ -348,6 +372,13 @@ function CandidatureSheet({ candidature: a, offres, postes, peutSuivre, peutDeci
           <p>{offre ? offre.title : 'Candidature spontanée'} · reçue le {dateFr(a.created_at)}{a.source === 'formulaire' ? ' par la page « Nous recrutons »' : ''}</p>
           <p>{a.phone && <a href={`tel:${a.phone}`}>{a.phone}</a>}{a.phone && a.email ? ' · ' : ''}{a.email && <a href={`mailto:${a.email}`}>{a.email}</a>}</p>
           {a.message && <p className="whitespace-pre-line text-gray-700 rounded-ui-sm bg-gray-50 p-2">{a.message}</p>}
+          {ecrit && a.email && (
+            <div className="flex flex-wrap gap-2 pt-1">
+              <a className="btn btn-ghost btn-sm min-h-[44px]" href={mail('reception')}><Mail className="w-4 h-4" />Accusé de réception</a>
+              {a.stage === 'refusee' && <a className="btn btn-ghost btn-sm min-h-[44px]" href={mail('refus')}><Mail className="w-4 h-4" />Réponse négative</a>}
+            </div>
+          )}
+          {ecrit && a.email && <p className="text-ui-sm text-gray-600">Les messages s'ouvrent dans votre messagerie, préremplis : relisez-les avant de les envoyer.</p>}
           <p className="text-ui-sm text-gray-600">{texteConservation(a, offre)}</p>
         </section>
 
@@ -390,8 +421,10 @@ function CandidatureSheet({ candidature: a, offres, postes, peutSuivre, peutDeci
               </div>
               {e.interviewers && <p className="text-ui-sm text-gray-600">Avec {e.interviewers}</p>}
               {e.notes && <p className="text-ui-sm whitespace-pre-line">{e.notes}</p>}
-              {ecrit && <div className="flex gap-2">
+              {ecrit && <div className="flex flex-wrap gap-2">
                 <button type="button" className="btn btn-ghost btn-sm min-h-[44px]" onClick={() => setEdite(e.id)}>Ouvrir</button>
+                {e.planned_at && !e.done_at && a.email && <a className="btn btn-ghost btn-sm min-h-[44px]" href={mail('convocation', e)}><Mail className="w-4 h-4" />Convocation</a>}
+                {e.planned_at && !e.done_at && <button type="button" className="btn btn-ghost btn-sm min-h-[44px]" onClick={() => { try { telechargerIcsEntretien(e, { candidature: a, offre }) } catch (er) { toast.error(er.message) } }}><CalendarPlus className="w-4 h-4" />Agenda</button>}
                 <button type="button" className="btn btn-ghost btn-sm min-h-[44px]" aria-label="Supprimer l'entretien"
                   onClick={async () => { if (await confirmer('Supprimer cet entretien ?')) { try { await supprimerEntretien(e.id); maj() } catch (er) { toast.error(er.message) } } }}><Trash2 className="w-4 h-4" /></button>
               </div>}
@@ -403,7 +436,7 @@ function CandidatureSheet({ candidature: a, offres, postes, peutSuivre, peutDeci
 
         <section className="space-y-2">
           <h3 className="section-title">Proposition d'embauche</h3>
-          {propositions === null ? <Spinner inline /> : propositions.map((p) => <PropositionCarte key={p.id} p={p} peutSuivre={ecrit} peutDecider={peutDecider && !archivee} onChange={maj} />)}
+          {propositions === null ? <Spinner inline /> : propositions.map((p) => <PropositionCarte key={p.id} p={p} candidature={a} peutSuivre={ecrit} peutDecider={peutDecider && !archivee} onChange={maj} />)}
           {propositions && !propositions.length && !nouvelleProp && <p className="text-ui-sm text-gray-600">Aucune proposition.</p>}
           {ecrit && nouvelleProp && <PropositionForm candidature={a} offre={offre} postes={postes} onSaved={() => { setNouvelleProp(false); maj() }} onCancel={() => setNouvelleProp(false)} />}
           {ecrit && !nouvelleProp && !enCours && !['embauche', 'refusee'].includes(a.stage) && (
