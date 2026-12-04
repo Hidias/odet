@@ -13,7 +13,7 @@ import { enVueGroupe } from '../../../core/company/societes'
 import { chargerPostes } from '../lib/rhPostes'
 import {
   ETAPES, ETAPES_MANUELLES, CONTRATS, STATUTS_OFFRE, AVIS, FORMES, STATUTS_PROPOSITION,
-  controlerOffre, controlerProposition, nomCandidat, parEtape, conserveeJusquau, erreurFichierCv,
+  controlerOffre, controlerProposition, nomCandidat, parEtape, texteConservation, erreurFichierCv,
   chargerOffres, enregistrerOffre, changerStatutOffre, publierOffre, supprimerOffre,
   chargerCandidatures, ajouterCandidature, modifierCandidature, supprimerCandidature, deposerCv, supprimerCv, ouvrirCv,
   chargerEntretiens, enregistrerEntretien, supprimerEntretien,
@@ -338,6 +338,9 @@ function CandidatureSheet({ candidature: a, offres, postes, peutSuivre, peutDeci
     try { await deposerCv(a.id, f); toast.success('CV déposé'); onChange() } catch (er) { toast.error(er.message) }
   }
   const enCours = (propositions || []).some((p) => ['a_valider', 'validee', 'envoyee'].includes(p.status))
+  // Candidature archivée : lecture seule (et suppression par la direction, sur demande du candidat)
+  const archivee = !!a.archived_at
+  const ecrit = peutSuivre && !archivee
   return (
     <Sheet title={nomCandidat(a)} onClose={onClose} size="lg">
       <div className="space-y-5">
@@ -345,10 +348,7 @@ function CandidatureSheet({ candidature: a, offres, postes, peutSuivre, peutDeci
           <p>{offre ? offre.title : 'Candidature spontanée'} · reçue le {dateFr(a.created_at)}{a.source === 'formulaire' ? ' par la page « Nous recrutons »' : ''}</p>
           <p>{a.phone && <a href={`tel:${a.phone}`}>{a.phone}</a>}{a.phone && a.email ? ' · ' : ''}{a.email && <a href={`mailto:${a.email}`}>{a.email}</a>}</p>
           {a.message && <p className="whitespace-pre-line text-gray-700 rounded-ui-sm bg-gray-50 p-2">{a.message}</p>}
-          <p className="text-ui-sm text-gray-600">
-            {a.talent_pool ? 'Accepte d\'être recontacté pour d\'autres postes. ' : ''}
-            Conservée jusqu'au {dateFr(conserveeJusquau(a))} au plus (24 mois après le dernier contact), puis proposée à la purge.
-          </p>
+          <p className="text-ui-sm text-gray-600">{texteConservation(a, offre)}</p>
         </section>
 
         <section className="space-y-2">
@@ -356,15 +356,15 @@ function CandidatureSheet({ candidature: a, offres, postes, peutSuivre, peutDeci
           {(a.hr_application_files || []).map((f) => (
             <div key={f.id} className="flex flex-wrap items-center gap-2">
               <button type="button" className="btn btn-secondary btn-sm min-h-[44px]" onClick={() => ouvrirCv(f.id).catch((e) => toast.error(e.message))}><FileText className="w-4 h-4" />{f.file_name}</button>
-              {peutSuivre && <button type="button" className="btn btn-ghost btn-sm min-h-[44px]" aria-label={`Supprimer ${f.file_name}`}
+              {ecrit && <button type="button" className="btn btn-ghost btn-sm min-h-[44px]" aria-label={`Supprimer ${f.file_name}`}
                 onClick={async () => { if (await confirmer('Supprimer ce fichier ?')) { try { await supprimerCv(f.id); onChange() } catch (er) { toast.error(er.message) } } }}><Trash2 className="w-4 h-4" /></button>}
             </div>
           ))}
           {!(a.hr_application_files || []).length && <p className="text-ui-sm text-gray-600">Aucun fichier.</p>}
-          {peutSuivre && <Champ label="Déposer un fichier (PDF, image ou Word, 3 Mo au plus)"><input className="input" type="file" accept=".pdf,.jpg,.jpeg,.png,.docx" onChange={(e) => e.target.files?.[0] && deposer(e.target.files[0])} /></Champ>}
+          {ecrit && <Champ label="Déposer un fichier (PDF, image ou Word, 3 Mo au plus)"><input className="input" type="file" accept=".pdf,.jpg,.jpeg,.png,.docx" onChange={(e) => e.target.files?.[0] && deposer(e.target.files[0])} /></Champ>}
         </section>
 
-        {peutSuivre && !['proposition', 'embauche'].includes(a.stage) && (
+        {ecrit && !['proposition', 'embauche'].includes(a.stage) && (
           <section className="space-y-2">
             <h3 className="section-title">Étape</h3>
             <div className="flex flex-wrap gap-2">
@@ -397,21 +397,26 @@ function CandidatureSheet({ candidature: a, offres, postes, peutSuivre, peutDeci
               </div>}
             </div>
           )))}
-          {peutSuivre && edite === 'nouveau' && <EntretienForm candidature={a} questionsPoste={poste?.interview_questions} onSaved={() => { setEdite(null); if (['recue', 'a_appeler'].includes(a.stage)) modifierCandidature(a.id, { stage: 'entretien' }).finally(maj); else maj() }} onCancel={() => setEdite(null)} />}
-          {peutSuivre && edite === null && !['embauche'].includes(a.stage) && <button type="button" className="btn btn-secondary btn-sm min-h-[44px]" onClick={() => setEdite('nouveau')}><Plus className="w-4 h-4" />Prévoir un entretien</button>}
+          {ecrit && edite === 'nouveau' && <EntretienForm candidature={a} questionsPoste={poste?.interview_questions} onSaved={() => { setEdite(null); if (['recue', 'a_appeler'].includes(a.stage)) modifierCandidature(a.id, { stage: 'entretien' }).finally(maj); else maj() }} onCancel={() => setEdite(null)} />}
+          {ecrit && edite === null && !['embauche'].includes(a.stage) && <button type="button" className="btn btn-secondary btn-sm min-h-[44px]" onClick={() => setEdite('nouveau')}><Plus className="w-4 h-4" />Prévoir un entretien</button>}
         </section>
 
         <section className="space-y-2">
           <h3 className="section-title">Proposition d'embauche</h3>
-          {propositions === null ? <Spinner inline /> : propositions.map((p) => <PropositionCarte key={p.id} p={p} peutSuivre={peutSuivre} peutDecider={peutDecider} onChange={maj} />)}
+          {propositions === null ? <Spinner inline /> : propositions.map((p) => <PropositionCarte key={p.id} p={p} peutSuivre={ecrit} peutDecider={peutDecider && !archivee} onChange={maj} />)}
           {propositions && !propositions.length && !nouvelleProp && <p className="text-ui-sm text-gray-600">Aucune proposition.</p>}
-          {peutSuivre && nouvelleProp && <PropositionForm candidature={a} offre={offre} postes={postes} onSaved={() => { setNouvelleProp(false); maj() }} onCancel={() => setNouvelleProp(false)} />}
-          {peutSuivre && !nouvelleProp && !enCours && !['embauche', 'refusee'].includes(a.stage) && (
+          {ecrit && nouvelleProp && <PropositionForm candidature={a} offre={offre} postes={postes} onSaved={() => { setNouvelleProp(false); maj() }} onCancel={() => setNouvelleProp(false)} />}
+          {ecrit && !nouvelleProp && !enCours && !['embauche', 'refusee'].includes(a.stage) && (
             <button type="button" className="btn btn-secondary btn-sm min-h-[44px]" onClick={() => setNouvelleProp(true)}><UserPlus className="w-4 h-4" />Préparer une proposition</button>
           )}
         </section>
 
-        {peutSuivre && (
+        {archivee && peutDecider && (
+          <section className="space-y-2">
+            <button type="button" className="btn btn-ghost btn-sm min-h-[44px]" onClick={supprimer}><Trash2 className="w-4 h-4" />Supprimer la candidature (demande du candidat)</button>
+          </section>
+        )}
+        {ecrit && (
           <section className="space-y-2">
             <h3 className="section-title">Notes internes</h3>
             <textarea className="input" rows={3} maxLength={5000} aria-label="Notes internes" value={notes} onChange={(e) => setNotes(e.target.value)} />
@@ -497,7 +502,9 @@ export default function Recrutement({ peutSuivre, peutDecider, peutConfigurer })
     }).catch(() => setPostes([]))
   }, [])
   useEffect(() => { charger(); chargerLesPostes() }, [charger, chargerLesPostes])
-  const liste = useMemo(() => candidatures.filter((a) => filtre === 'toutes' || (filtre === 'spontanees' ? !a.offer_id : a.offer_id === filtre)), [candidatures, filtre])
+  const actives = useMemo(() => candidatures.filter((a) => !a.archived_at), [candidatures])
+  const archives = useMemo(() => candidatures.filter((a) => a.archived_at), [candidatures])
+  const liste = useMemo(() => actives.filter((a) => filtre === 'toutes' || (filtre === 'spontanees' ? !a.offer_id : a.offer_id === filtre)), [actives, filtre])
   const colonnes = useMemo(() => parEtape(liste), [liste])
   const candidatureOuverte = candidatures.find((a) => a.id === ouverte)
 
@@ -520,7 +527,7 @@ export default function Recrutement({ peutSuivre, peutDecider, peutConfigurer })
     <div className="space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="flex flex-wrap gap-2" role="tablist" aria-label="Vue du recrutement">
-          {[['suivi', 'Candidatures'], ['offres', 'Offres'], ...(peutConfigurer ? [['reglages', 'Page publique et questions']] : [])].map(([id, l]) => (
+          {[['suivi', 'Candidatures'], ['offres', 'Offres'], ...(peutDecider ? [['archives', 'Archives']] : []), ...(peutConfigurer ? [['reglages', 'Page publique et questions']] : [])].map(([id, l]) => (
             <button key={id} type="button" role="tab" aria-selected={vue === id} className={`btn btn-sm min-h-[44px] ${vue === id ? 'btn-primary' : 'btn-secondary'}`} onClick={() => setVue(id)}>{l}</button>
           ))}
         </div>
@@ -598,6 +605,25 @@ export default function Recrutement({ peutSuivre, peutDecider, peutConfigurer })
             })}
           </ul>
         )
+      )}
+
+      {vue === 'archives' && peutDecider && (
+        <section className="card space-y-2">
+          <p className="text-ui-sm text-gray-600">Candidatures non retenues, procédure close : gardées 5 ans après le poste pourvu, pour la preuve en cas de litige (référentiel CNIL du 02/04/2026), accès réservé à la direction. La purge RGPD les propose ensuite à l'effacement.</p>
+          {!archives.length ? <p className="text-ui-sm text-gray-600">Aucune archive.</p> : (
+            <ul className="divide-y divide-gray-100">
+              {archives.map((a) => {
+                const o = offres.find((x) => x.id === a.offer_id)
+                return (
+                  <li key={a.id} className="py-2 flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-ui">{nomCandidat(a)} · {o ? o.title : 'Spontanée'} · archivée le {dateFr(a.archived_at)}</span>
+                    <button type="button" className="btn btn-ghost btn-sm min-h-[44px]" onClick={() => setOuverte(a.id)}>Ouvrir</button>
+                  </li>
+                )
+              })}
+            </ul>
+          )}
+        </section>
       )}
 
       {vue === 'reglages' && peutConfigurer && <Reglages postes={postes} onPostes={chargerLesPostes} />}

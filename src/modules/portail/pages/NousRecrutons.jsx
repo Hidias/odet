@@ -52,7 +52,9 @@ function Formulaire({ societe, offre, onEnvoye, onAnnule }) {
       <label className="flex items-start gap-2 min-h-[44px] text-ui"><input type="checkbox" className="mt-1" checked={v.vivier} onChange={(e) => setV({ ...v, vivier: e.target.checked })} />Gardez ma candidature pour d'autres postes, 2 ans au plus.</label>
       <p className="text-ui-sm text-gray-600">
         Vos informations servent uniquement à ce recrutement. Elles sont lues par les personnes chargées du recrutement chez {societe.nom}.
-        Sans suite, elles sont effacées au plus tard 2 ans après notre dernier échange. Pour les consulter, les corriger ou les faire effacer
+        Sans suite, elles sont gardées en archive à accès restreint 5 ans après le recrutement, pour la preuve en cas de litige, puis effacées.
+        Si vous cochez la case ci-dessus, votre candidature reste consultable pour d'autres postes 2 ans au plus après notre dernier échange.
+        Pour les consulter, les corriger ou demander leur effacement
         {societe.contact ? <> : <a href={`mailto:${societe.contact}`}>{societe.contact}</a></> : ', contactez la société'}.
       </p>
       {erreur && <p className="text-ui-sm text-red-700" role="alert">{erreur}</p>}

@@ -1,6 +1,6 @@
 // Recrutement (0539) : contrôles de l'offre, de la proposition, du CV, rangement par étape, conservation
 import { describe, it, expect } from 'vitest'
-import { controlerOffre, controlerProposition, erreurFichierCv, parEtape, conserveeJusquau, nomCandidat, ETAPES } from '../src/modules/rh/lib/rhRecrutement'
+import { controlerOffre, controlerProposition, erreurFichierCv, parEtape, texteConservation, finConservation, nomCandidat, ETAPES } from '../src/modules/rh/lib/rhRecrutement'
 
 describe('Contrôles d\'une offre', () => {
   const base = { title: 'Technicien de maintenance (H/F)', missions: 'Vérifier les extincteurs', salary: '[montant]' }
@@ -55,8 +55,11 @@ describe('CV, étapes, conservation', () => {
     expect(r.recue.map((a) => a.id)).toEqual([2, 1])
     expect(r.entretien).toHaveLength(1)
   })
-  it('conservée 24 mois après le dernier contact', () => {
-    expect(conserveeJusquau({ last_contact_at: '2026-12-04T10:00:00Z' })).toBe('2028-12-04')
+  it('conservation : archive 5 ans après le poste pourvu, vivier 2 ans après le dernier contact', () => {
+    expect(finConservation('2026-12-04T10:00:00Z')).toBe('04/12/2031')
+    expect(texteConservation({ archived_at: '2026-12-10T10:00:00Z' }, { status: 'pourvue', closed_at: '2026-12-04T10:00:00Z' })).toMatch(/04\/12\/2031, 5 ans après le poste pourvu/)
+    expect(texteConservation({ talent_pool: true, last_contact_at: '2026-12-04T10:00:00Z' })).toMatch(/04\/12\/2028/)
+    expect(texteConservation({})).toMatch(/archivée 5 ans/)
   })
   it('nom lisible', () => expect(nomCandidat({ first_name: 'Léa', last_name: 'Martin' })).toBe('Léa MARTIN'))
 })

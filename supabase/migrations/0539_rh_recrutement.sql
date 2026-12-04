@@ -8,8 +8,10 @@
 --     (discrimination) : contrôles du texte de l'offre faits à l'écran (src/modules/rh/lib/rhRecrutement.js).
 --   - service-public.gouv.fr F39588 (vérifié le 12/03/2026) : offre de contrat ou promesse unilatérale ; la promesse
 --     unilatérale vaut contrat de travail, l'employeur ne peut pas se rétracter pendant le délai laissé au candidat.
---   - CNIL (guide du recrutement, « Besoin d'aide ») : dossier d'un candidat non retenu conservé 2 ans après le dernier
---     contact au plus ; plus longtemps seulement avec son accord.
+--   - CNIL, référentiel « durées de conservation, gestion des ressources humaines » du 02/04/2026 (lu le 04/12/2026) :
+--     candidat non retenu, base active le temps de la procédure, puis archivage intermédiaire 5 ans à compter de la date
+--     où le poste a été pourvu, à des fins de preuve (Code du travail L1134-5, durée imposée) ; vivier de CV, jusqu'à
+--     2 ans après le dernier contact (recommandation), puis la même archive.
 -- Règles :
 --   1. Droits « Suivre les recrutements » (profil RH, Super administrateur) et « Décider des recrutements » (Direction,
 --      Super administrateur, et les comptes qui ont reçu l'étape direction des absences : même rôle de décision).
@@ -27,7 +29,11 @@
 --      (refusé pour une promesse envoyée tant que son délai court).
 --   7. public_recrutement() et public_postuler() : page publique sans compte ; deux candidatures par adresse et par
 --      société en 24 h, 50 par société et par jour ; notification aux personnes qui suivent (sans mail).
---   8. Purge RGPD : règle « Candidatures » (24 mois après le dernier contact, validée par une personne comme les autres).
+--   8. Archivage intermédiaire (chaque nuit, hr_candidatures_archiver) : candidature non retenue dont la procédure est
+--      close (offre pourvue ou fermée, candidature spontanée refusée), vivier passé 2 ans sans contact, embauche (données
+--      reprises dans le dossier du personnel) ; une archive n'est lue que par la direction (« Décider »).
+--      Purge RGPD : règle « Candidatures archivées », 60 mois après le poste pourvu (sinon après l'archivage), validée par
+--      une personne comme les autres.
 -- Additive. Idempotente. Retour arrière : supabase/rollback/0539_rh_recrutement_retour.sql
 
 -- ── 1. Droits ──
@@ -166,6 +172,7 @@ create table if not exists public.hr_applications (
   refusal_note text check (refusal_note is null or length(refusal_note) <= 1000),
   notes text check (notes is null or length(notes) <= 5000),
   person_id uuid references public.hr_people(id) on delete set null,
+  archived_at timestamptz,
   created_by uuid default auth.uid() references public.profiles(id) on delete set null,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
@@ -174,7 +181,8 @@ create table if not exists public.hr_applications (
 );
 create index if not exists hr_applications_company_idx on public.hr_applications (company_id, stage);
 create index if not exists hr_applications_offer_idx on public.hr_applications (offer_id);
-comment on table public.hr_applications is 'Candidatures (0539) : effacées 2 ans après le dernier contact (purge RGPD validée par une personne)';
+comment on table public.hr_applications is 'Candidatures (0539) : archivées à la fin de la procédure (accès restreint à la direction), effacées 5 ans après le poste pourvu (référentiel CNIL du 02/04/2026, L1134-5)';
+comment on column public.hr_applications.archived_at is 'Archivage intermédiaire (0539) : posé par hr_candidatures_archiver, lu seulement avec « Décider des recrutements »';
 drop trigger if exists hr_applications_societe on public.hr_applications;
 create trigger hr_applications_societe before insert or update of offer_id on public.hr_applications
   for each row execute function app.societe_du_parent('hr_job_offers', 'offer_id');
@@ -195,6 +203,7 @@ begin
       if new.stage in ('proposition', 'embauche') then raise exception 'Une candidature naît « reçue »' using errcode = '22023'; end if;
       new.source := 'saisie';
       new.person_id := null;
+      new.archived_at := null;
     end if;
     new.talent_pool_at := case when new.talent_pool then coalesce(new.talent_pool_at, now()) end;
     return new;
@@ -209,6 +218,10 @@ begin
   if not v_fonction and auth.uid() is not null then
     new.person_id := old.person_id;
     new.source := old.source;
+    new.archived_at := old.archived_at;
+    if old.archived_at is not null then
+      raise exception 'Candidature archivée : elle ne se modifie plus' using errcode = '22023';
+    end if;
   end if;
   new.talent_pool_at := case when new.talent_pool then coalesce(old.talent_pool_at, new.talent_pool_at, now()) end;
   return new;
@@ -548,6 +561,41 @@ $$;
 revoke all on function public.hr_proposition_suivi(uuid, text, date, text) from public, anon;
 grant execute on function public.hr_proposition_suivi(uuid, text, date, text) to authenticated;
 
+-- ── Archivage intermédiaire (chaque nuit) ──
+create or replace function public.hr_candidatures_archiver()
+returns int
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_n int;
+begin
+  perform set_config('app.recrutement_fonction', '1', true);
+  update public.hr_applications a set archived_at = now()
+   where a.archived_at is null
+     and a.stage <> 'proposition'
+     and (a.stage = 'embauche'
+          or (-- procédure close : offre pourvue ou fermée, ou candidature spontanée refusée
+              (exists (select 1 from public.hr_job_offers o where o.id = a.offer_id and o.status in ('pourvue', 'fermee'))
+               or (a.offer_id is null and a.stage = 'refusee'))
+              -- vivier : gardé actif 2 ans après le dernier contact
+              and not (a.talent_pool and a.last_contact_at >= now() - interval '24 months')));
+  get diagnostics v_n = row_count;
+  perform set_config('app.recrutement_fonction', '', true);
+  return v_n;
+end
+$$;
+revoke all on function public.hr_candidatures_archiver() from public, anon, authenticated;
+grant execute on function public.hr_candidatures_archiver() to service_role;
+do $$
+begin
+  if exists (select 1 from pg_namespace where nspname = 'cron') then
+    perform cron.unschedule(jobid) from cron.job where jobname = 'odet_candidatures_archiver';
+    perform cron.schedule('odet_candidatures_archiver', '23 2 * * *', 'select public.hr_candidatures_archiver()');
+  end if;
+end $$;
+
 -- ── 7. Page publique ──
 create or replace function public.public_recrutement()
 returns jsonb
@@ -670,11 +718,11 @@ begin
      $a$'supprimer', 12, 1)
   on conflict (company_id, cle) do nothing$a$,
      $a$'supprimer', 12, 1),
-    (p_company, 'candidatures', 'Candidatures non retenues', 'Candidatures et CV, 24 mois au plus après le dernier contact (CNIL) ; une proposition en cours les garde', 'supprimer', 24, 1)
+    (p_company, 'candidatures', 'Candidatures archivées', 'Candidatures et CV archivés, 5 ans après le poste pourvu, sinon après l''archivage (référentiel CNIL du 02/04/2026, L1134-5)', 'supprimer', 60, 60)
   on conflict (company_id, cle) do nothing$a$),
     ('app.rgpd_purge_candidats(public.rgpd_purge_regles)',
      E'  end if;\n  return coalesce(v_ids, ''{}'');',
-     E'  elsif p_regle.cle = ''candidatures'' then\n    select coalesce(array_agg(id), ''{}'') into v_ids from (\n      select a.id from public.hr_applications a\n      where a.company_id = p_regle.company_id and a.last_contact_at < v_limite\n        and not exists (select 1 from public.hr_hiring_proposals hp where hp.application_id = a.id and hp.status in (''a_valider'', ''validee'', ''envoyee''))\n      limit 5000) x;\n  end if;\n  return coalesce(v_ids, ''{}'');'),
+     E'  elsif p_regle.cle = ''candidatures'' then\n    select coalesce(array_agg(id), ''{}'') into v_ids from (\n      select a.id from public.hr_applications a\n      left join public.hr_job_offers o on o.id = a.offer_id\n      where a.company_id = p_regle.company_id and a.archived_at is not null\n        and coalesce(case when o.status = ''pourvue'' then o.closed_at end, a.archived_at) < v_limite\n        and not exists (select 1 from public.hr_hiring_proposals hp where hp.application_id = a.id and hp.status in (''a_valider'', ''validee'', ''envoyee''))\n      limit 5000) x;\n  end if;\n  return coalesce(v_ids, ''{}'');'),
     ('public.rgpd_purge_decider(uuid,text,text)',
      E'    end if;\n    v_n := cardinality(v_ids);',
      E'    elsif r.cle = ''candidatures'' then\n      delete from public.hr_applications where id = any (v_ids);\n    end if;\n    v_n := cardinality(v_ids);')
@@ -754,24 +802,38 @@ end $$;
 
 -- hr_application_files
 select pg_temp.regles(array['hr_application_files'], null,
-  $r$(company_id in (select app.societes_avec_droit('rh.recrutement.suivre')) or company_id in (select app.societes_avec_droit('rh.recrutement.decider')))$r$,
+  $r$((company_id in (select app.societes_avec_droit('rh.recrutement.suivre')) or company_id in (select app.societes_avec_droit('rh.recrutement.decider'))) and application_id in (select a.id from public.hr_applications a))$r$,
   $r$company_id in (select app.societes_avec_droit('rh.recrutement.suivre'))$r$,
   null,
-  $r$(company_id in (select app.societes_avec_droit('rh.recrutement.suivre')) or company_id in (select app.societes_avec_droit('rh.recrutement.decider')))$r$);
+  $r$((company_id in (select app.societes_avec_droit('rh.recrutement.suivre')) or company_id in (select app.societes_avec_droit('rh.recrutement.decider'))) and application_id in (select a.id from public.hr_applications a))$r$);
 
--- hr_applications, hr_interviews, hr_job_offers
-select pg_temp.regles(array['hr_applications', 'hr_interviews', 'hr_job_offers'], null,
+-- hr_applications
+select pg_temp.regles(array['hr_applications'], null,
+  $r$((company_id in (select app.societes_avec_droit('rh.recrutement.suivre')) or company_id in (select app.societes_avec_droit('rh.recrutement.decider'))) and (archived_at is null or company_id in (select app.societes_avec_droit('rh.recrutement.decider'))))$r$,
   $r$(company_id in (select app.societes_avec_droit('rh.recrutement.suivre')) or company_id in (select app.societes_avec_droit('rh.recrutement.decider')))$r$,
-  $r$(company_id in (select app.societes_avec_droit('rh.recrutement.suivre')) or company_id in (select app.societes_avec_droit('rh.recrutement.decider')))$r$,
-  $r$(company_id in (select app.societes_avec_droit('rh.recrutement.suivre')) or company_id in (select app.societes_avec_droit('rh.recrutement.decider')))$r$,
-  $r$(company_id in (select app.societes_avec_droit('rh.recrutement.suivre')) or company_id in (select app.societes_avec_droit('rh.recrutement.decider')))$r$);
+  $r$((company_id in (select app.societes_avec_droit('rh.recrutement.suivre')) or company_id in (select app.societes_avec_droit('rh.recrutement.decider'))) and archived_at is null)$r$,
+  $r$((company_id in (select app.societes_avec_droit('rh.recrutement.suivre')) or company_id in (select app.societes_avec_droit('rh.recrutement.decider'))) and (archived_at is null or company_id in (select app.societes_avec_droit('rh.recrutement.decider'))))$r$);
 
 -- hr_hiring_proposals
 select pg_temp.regles(array['hr_hiring_proposals'], null,
-  $r$(company_id in (select app.societes_avec_droit('rh.recrutement.suivre')) or company_id in (select app.societes_avec_droit('rh.recrutement.decider')))$r$,
+  $r$((company_id in (select app.societes_avec_droit('rh.recrutement.suivre')) or company_id in (select app.societes_avec_droit('rh.recrutement.decider'))) and application_id in (select a.id from public.hr_applications a))$r$,
   $r$company_id in (select app.societes_avec_droit('rh.recrutement.suivre'))$r$,
-  $r$(company_id in (select app.societes_avec_droit('rh.recrutement.suivre')) or company_id in (select app.societes_avec_droit('rh.recrutement.decider')))$r$,
+  $r$((company_id in (select app.societes_avec_droit('rh.recrutement.suivre')) or company_id in (select app.societes_avec_droit('rh.recrutement.decider'))) and application_id in (select a.id from public.hr_applications a))$r$,
   $r$company_id in (select app.societes_avec_droit('rh.recrutement.suivre'))$r$);
+
+-- hr_interviews
+select pg_temp.regles(array['hr_interviews'], null,
+  $r$((company_id in (select app.societes_avec_droit('rh.recrutement.suivre')) or company_id in (select app.societes_avec_droit('rh.recrutement.decider'))) and application_id in (select a.id from public.hr_applications a))$r$,
+  $r$(company_id in (select app.societes_avec_droit('rh.recrutement.suivre')) or company_id in (select app.societes_avec_droit('rh.recrutement.decider')))$r$,
+  $r$((company_id in (select app.societes_avec_droit('rh.recrutement.suivre')) or company_id in (select app.societes_avec_droit('rh.recrutement.decider'))) and application_id in (select a.id from public.hr_applications a))$r$,
+  $r$((company_id in (select app.societes_avec_droit('rh.recrutement.suivre')) or company_id in (select app.societes_avec_droit('rh.recrutement.decider'))) and application_id in (select a.id from public.hr_applications a))$r$);
+
+-- hr_job_offers
+select pg_temp.regles(array['hr_job_offers'], null,
+  $r$(company_id in (select app.societes_avec_droit('rh.recrutement.suivre')) or company_id in (select app.societes_avec_droit('rh.recrutement.decider')))$r$,
+  $r$(company_id in (select app.societes_avec_droit('rh.recrutement.suivre')) or company_id in (select app.societes_avec_droit('rh.recrutement.decider')))$r$,
+  $r$(company_id in (select app.societes_avec_droit('rh.recrutement.suivre')) or company_id in (select app.societes_avec_droit('rh.recrutement.decider')))$r$,
+  $r$(company_id in (select app.societes_avec_droit('rh.recrutement.suivre')) or company_id in (select app.societes_avec_droit('rh.recrutement.decider')))$r$);
 
 
 -- Vue groupe en lecture seule (0516) : verrou posé sur les seules nouvelles tables (app.vue_groupe_poser() poserait aussi

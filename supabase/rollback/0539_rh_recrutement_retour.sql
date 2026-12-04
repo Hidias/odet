@@ -9,12 +9,12 @@ begin
   for r in select * from (values
     ('app.rgpd_purge_regles_depart(uuid)',
      $a$'supprimer', 12, 1),
-    (p_company, 'candidatures', 'Candidatures non retenues', 'Candidatures et CV, 24 mois au plus après le dernier contact (CNIL) ; une proposition en cours les garde', 'supprimer', 24, 1)
+    (p_company, 'candidatures', 'Candidatures archivées', 'Candidatures et CV archivés, 5 ans après le poste pourvu, sinon après l''archivage (référentiel CNIL du 02/04/2026, L1134-5)', 'supprimer', 60, 60)
   on conflict (company_id, cle) do nothing$a$,
      $a$'supprimer', 12, 1)
   on conflict (company_id, cle) do nothing$a$),
     ('app.rgpd_purge_candidats(public.rgpd_purge_regles)',
-     E'  elsif p_regle.cle = ''candidatures'' then\n    select coalesce(array_agg(id), ''{}'') into v_ids from (\n      select a.id from public.hr_applications a\n      where a.company_id = p_regle.company_id and a.last_contact_at < v_limite\n        and not exists (select 1 from public.hr_hiring_proposals hp where hp.application_id = a.id and hp.status in (''a_valider'', ''validee'', ''envoyee''))\n      limit 5000) x;\n  end if;\n  return coalesce(v_ids, ''{}'');',
+     E'  elsif p_regle.cle = ''candidatures'' then\n    select coalesce(array_agg(id), ''{}'') into v_ids from (\n      select a.id from public.hr_applications a\n      left join public.hr_job_offers o on o.id = a.offer_id\n      where a.company_id = p_regle.company_id and a.archived_at is not null\n        and coalesce(case when o.status = ''pourvue'' then o.closed_at end, a.archived_at) < v_limite\n        and not exists (select 1 from public.hr_hiring_proposals hp where hp.application_id = a.id and hp.status in (''a_valider'', ''validee'', ''envoyee''))\n      limit 5000) x;\n  end if;\n  return coalesce(v_ids, ''{}'');',
      E'  end if;\n  return coalesce(v_ids, ''{}'');'),
     ('public.rgpd_purge_decider(uuid,text,text)',
      E'    elsif r.cle = ''candidatures'' then\n      delete from public.hr_applications where id = any (v_ids);\n    end if;\n    v_n := cardinality(v_ids);',
@@ -32,6 +32,13 @@ alter table public.rgpd_purge_regles drop constraint if exists rgpd_purge_regles
 alter table public.rgpd_purge_regles add constraint rgpd_purge_regles_cle_check
   check (cle in ('journal', 'prospects', 'stagiaires', 'handicap'));
 
+do $$
+begin
+  if exists (select 1 from pg_namespace where nspname = 'cron') then
+    perform cron.unschedule(jobid) from cron.job where jobname = 'odet_candidatures_archiver';
+  end if;
+end $$;
+drop function if exists public.hr_candidatures_archiver();
 drop function if exists public.public_postuler(uuid, uuid, jsonb, jsonb);
 drop function if exists public.public_recrutement();
 drop function if exists public.hr_proposition_suivi(uuid, text, date, text);

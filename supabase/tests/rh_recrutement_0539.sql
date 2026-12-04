@@ -140,12 +140,30 @@ begin
   end if;
   if (select stage from public.hr_applications where id = v_app) <> 'embauche' then raise exception '4. candidature non passée en embauche'; end if;
 
-  -- 5. Purge : une candidature sans contact depuis plus de 24 mois est proposée, pas une récente
+  -- 5. Archivage : offre pourvue, les candidatures non retenues partent en archive ; la RH ne les lit plus, la direction oui
   select a.id into v_app2 from public.hr_applications a where a.offer_id is null and a.last_name = 'CANDIDAT0539';
-  update public.hr_applications set last_contact_at = now() - interval '25 months' where id = v_app2;
+  insert into public.hr_applications (company_id, offer_id, first_name, last_name, phone) values (c, v_offre, 'Essai', 'REFUS0539', '0600000000')
+  returning id into v_app2;
+  update public.hr_job_offers set status = 'pourvue' where id = v_offre;
+  perform public.hr_candidatures_archiver();
+  if (select archived_at from public.hr_applications where id = v_app2) is null then raise exception '5. candidature non retenue non archivée'; end if;
+  if (select archived_at from public.hr_applications where id = v_app) is null then raise exception '5. candidature embauchée non archivée'; end if;
+  perform set_config('request.jwt.claims', json_build_object('sub', r, 'role', 'authenticated')::text, true);
+  execute 'set local role authenticated';
+  select count(*) into v_n from public.hr_applications where id = v_app2;
+  execute 'reset role';
+  if v_n <> 0 then raise exception '5. la RH lit une candidature archivée'; end if;
+  perform set_config('request.jwt.claims', json_build_object('sub', d, 'role', 'authenticated')::text, true);
+  execute 'set local role authenticated';
+  select count(*) into v_n from public.hr_applications where id = v_app2;
+  execute 'reset role';
+  if v_n <> 1 then raise exception '5. la direction ne lit pas une candidature archivée'; end if;
+
+  -- 6. Purge : 5 ans après le poste pourvu, pas avant
   select * into v_regle from public.rgpd_purge_regles where company_id = c and cle = 'candidatures';
-  if v_regle.id is null then raise exception '5. règle de purge « candidatures » absente'; end if;
-  if not (v_app2 = any (app.rgpd_purge_candidats(v_regle))) then raise exception '5. candidature ancienne non proposée à la purge'; end if;
-  if v_app = any (app.rgpd_purge_candidats(v_regle)) then raise exception '5. candidature récente proposée à la purge'; end if;
+  if v_regle.id is null or v_regle.delai_mois <> 60 then raise exception '6. règle de purge « candidatures » absente ou mal réglée'; end if;
+  if v_app2 = any (app.rgpd_purge_candidats(v_regle)) then raise exception '6. candidature proposée à la purge avant 5 ans'; end if;
+  update public.hr_job_offers set closed_at = now() - interval '61 months' where id = v_offre;
+  if not (v_app2 = any (app.rgpd_purge_candidats(v_regle))) then raise exception '6. candidature archivée depuis plus de 5 ans non proposée'; end if;
 end $$;
 rollback;

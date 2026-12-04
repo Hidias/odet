@@ -1363,11 +1363,16 @@ tdx('0537', 'hr_absence_requests', sel=f"({_RH_DOS} or {_RH_VAL} or company_id i
 # candidats : déposés par la page publique (fonction) ou par qui suit, jamais modifiés.
 _REC = f"(company_id in {societes('rh.recrutement.suivre')} or company_id in {societes('rh.recrutement.decider')})"
 _REC_SUIVRE = f"company_id in {societes('rh.recrutement.suivre')}"
+# Archivage intermédiaire (référentiel CNIL du 02/04/2026) : une candidature archivée n'est lue et effacée que par la
+# direction ; ses fichiers, entretiens et propositions suivent la candidature (sous-requête soumise à ses règles).
+_REC_DEC = f"company_id in {societes('rh.recrutement.decider')}"
+_CAND_LUE = f"({_REC} and (archived_at is null or {_REC_DEC}))"
+_DE_CAND = "application_id in (select a.id from public.hr_applications a)"
 tdx('0539', 'hr_job_offers', sel=_REC, ins=_REC, upd=_REC, dele=_REC)
-tdx('0539', 'hr_applications', sel=_REC, ins=_REC, upd=_REC, dele=_REC)
-tdx('0539', 'hr_application_files', sel=_REC, ins=_REC_SUIVRE, dele=_REC)
-tdx('0539', 'hr_interviews', sel=_REC, ins=_REC, upd=_REC, dele=_REC)
-tdx('0539', 'hr_hiring_proposals', sel=_REC, ins=_REC_SUIVRE, upd=_REC, dele=_REC_SUIVRE)
+tdx('0539', 'hr_applications', sel=_CAND_LUE, ins=_REC, upd=f"({_REC} and archived_at is null)", dele=_CAND_LUE)
+tdx('0539', 'hr_application_files', sel=f"({_REC} and {_DE_CAND})", ins=_REC_SUIVRE, dele=f"({_REC} and {_DE_CAND})")
+tdx('0539', 'hr_interviews', sel=f"({_REC} and {_DE_CAND})", ins=_REC, upd=f"({_REC} and {_DE_CAND})", dele=f"({_REC} and {_DE_CAND})")
+tdx('0539', 'hr_hiring_proposals', sel=f"({_REC} and {_DE_CAND})", ins=_REC_SUIVRE, upd=f"({_REC} and {_DE_CAND})", dele=_REC_SUIVRE)
 
 # EPI remis au personnel (0394, liste unique A5) : lus par la RH et par la personne elle-même, remis et modifiés par
 # qui gère les dossiers du personnel ; la sortie du stock se fait par la base à la remise.

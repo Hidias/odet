@@ -71,12 +71,23 @@ export function parEtape(candidatures = []) {
   return out
 }
 
-/** Date limite de conservation d'une candidature : 24 mois après le dernier contact (CNIL) */
-export function conserveeJusquau(a, mois = 24) {
-  const d = new Date(a?.last_contact_at || a?.created_at || Date.now())
-  d.setMonth(d.getMonth() + mois)
-  return d.toISOString().slice(0, 10)
+/**
+ * Conservation d'une candidature (référentiel CNIL du 02/04/2026) : active le temps de la procédure ; vivier accepté :
+ * active jusqu'à 2 ans après le dernier contact ; puis archive à accès restreint 5 ans après le poste pourvu (preuve,
+ * Code du travail L1134-5), effacée ensuite par la purge validée par une personne.
+ */
+export function texteConservation(a, offre = null) {
+  if (a?.archived_at) {
+    const depart = offre?.status === 'pourvue' && offre?.closed_at ? offre.closed_at : a.archived_at
+    return `Archivée (accès réservé à la direction) : effaçable à partir du ${finConservation(depart)}, 5 ans après ${offre?.status === 'pourvue' ? 'le poste pourvu' : 'l\'archivage'}.`
+  }
+  if (a?.talent_pool) return `Gardée pour d'autres postes jusqu'au ${finVivier(a)} au plus (2 ans après le dernier contact), puis archivée 5 ans.`
+  return 'Active le temps du recrutement, puis archivée 5 ans à accès restreint (preuve en cas de litige), puis effacée.'
 }
+const dateFrCourte = (d) => new Date(d).toLocaleDateString('fr-FR')
+function plusMois(d, mois) { const x = new Date(d); x.setMonth(x.getMonth() + mois); return x }
+export const finVivier = (a) => dateFrCourte(plusMois(a?.last_contact_at || a?.created_at || Date.now(), 24))
+export const finConservation = (depart) => dateFrCourte(plusMois(depart, 60))
 
 /** Erreurs d'une proposition avant enregistrement */
 export function controlerProposition(p, aujourdhui = new Date().toISOString().slice(0, 10)) {
@@ -137,7 +148,7 @@ export const publierOffre = async (id) => must(await supabase.rpc('hr_offre_publ
 export const supprimerOffre = async (id) => enregistrerOuLever(supabase.from('hr_job_offers').delete().eq('id', id))
 
 export const chargerCandidatures = async () => must(await supabase.from('hr_applications')
-  .select('id, offer_id, first_name, last_name, email, phone, message, talent_pool, source, stage, stage_changed_at, last_contact_at, refusal_note, notes, person_id, created_at, hr_application_files(id, file_name, mime_type, size_bytes)')
+  .select('id, offer_id, first_name, last_name, email, phone, message, talent_pool, source, stage, stage_changed_at, last_contact_at, refusal_note, notes, person_id, archived_at, created_at, hr_application_files(id, file_name, mime_type, size_bytes)')
   .order('created_at', { ascending: false }))
 
 export async function ajouterCandidature(a) {
